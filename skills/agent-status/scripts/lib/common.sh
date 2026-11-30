@@ -10,6 +10,55 @@ AGENT_STATUS_STALE_THRESHOLD_SECS=30
 
 AGENT_STATUS_TMP_ROOT=""
 declare -a AGENT_STATUS_FORBIDDEN_ROOTS=()
+AGENT_STATUS_TIMEOUT_CACHE_KEY=""
+AGENT_STATUS_TIMEOUT_BIN=""
+
+# Shared jq helpers reused across sanitization, rendering, and all provider adapters.
+read -r -d '' AGENT_STATUS_JQ_HELPERS <<'EOF' || true
+def sanitize:
+	tostring
+	| gsub("\u001b\\[[0-9;?]*[ -/]*[@-~]"; "")
+	| gsub("\u001b\\][^\u0007\u001b]*(\u0007|\u001b\\\\)"; "")
+	| gsub("[\u0000-\u001f\u007f]"; " ")
+	| gsub("[\u200e\u200f\u202a-\u202e\u2066-\u2069]"; "")
+	| gsub("  +"; " ")
+	| sub("^ +"; "")
+	| sub(" +$"; "");
+
+def clean_nonempty($v):
+	if ($v | type) == "string" then
+		($v | sanitize | if length > 0 then . else null end)
+	else
+		null
+	end;
+
+def to_rfc3339_ms($ms):
+	if ($ms | type) == "number" and $ms > 0 and $ms < 4102444800000 then
+		(($ms / 1000) | floor | strftime("%Y-%m-%dT%H:%M:%SZ"))
+	else
+		null
+	end;
+
+def to_rfc3339_any($val):
+	if ($val | type) == "string" then
+		($val | sanitize) as $s |
+		(try ($s | capture("^(?<base>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(\\.[0-9]+)?(?<tz>Z|(?<sign>[+-])(?<hh>[0-9]{2}):(?<mm>[0-9]{2}))$")) catch null) as $m |
+		if $m == null then null
+		else
+			(try (($m.base + "Z") | fromdateiso8601) catch null) as $ep |
+			if $ep == null then null
+			elif $m.tz == "Z" then ($ep | strftime("%Y-%m-%dT%H:%M:%SZ"))
+			elif ($m.hh | tonumber) > 23 or ($m.mm | tonumber) > 59 then null
+			else
+				(($m.hh | tonumber) * 3600 + ($m.mm | tonumber) * 60) as $off |
+				(($ep + (if $m.sign == "+" then -$off else $off end)) | strftime("%Y-%m-%dT%H:%M:%SZ"))
+			end
+		end
+	elif ($val | type) == "number" and $val > 0 and $val < 4102444800000 then
+		(if $val > 4102444800 then (($val / 1000) | floor | strftime("%Y-%m-%dT%H:%M:%SZ"))
+		 else ($val | floor | strftime("%Y-%m-%dT%H:%M:%SZ")) end)
+	else null end;
+EOF
 
 init_temp_root() {
 	if [[ -z ${AGENT_STATUS_TMP_ROOT} ]]; then
@@ -54,26 +103,17 @@ get_monotonic_secs() {
 	date '+%s'
 }
 
-remaining_budget_secs() {
+provider_budget_secs() {
 	local deadline_secs="$1"
 	local now_secs rem
 	now_secs="$(get_monotonic_secs)"
 	rem=$((deadline_secs - now_secs))
 	if [[ ${rem} -lt 0 ]]; then
 		rem=0
+	elif [[ ${rem} -gt ${AGENT_STATUS_PROVIDER_TIMEOUT_CAP} ]]; then
+		rem=${AGENT_STATUS_PROVIDER_TIMEOUT_CAP}
 	fi
 	printf '%s' "${rem}"
-}
-
-provider_budget_secs() {
-	local deadline_secs="$1"
-	local rem
-	rem="$(remaining_budget_secs "${deadline_secs}")"
-	if [[ ${rem} -gt ${AGENT_STATUS_PROVIDER_TIMEOUT_CAP} ]]; then
-		printf '%s' "${AGENT_STATUS_PROVIDER_TIMEOUT_CAP}"
-	else
-		printf '%s' "${rem}"
-	fi
 }
 
 canonicalize_path() {
@@ -91,7 +131,26 @@ canonicalize_path() {
 			return 0
 		fi
 	fi
-	return 1
+	# POSIX symlink resolution fallback for non-directory targets (e.g. stock macOS).
+	local probe="${raw_path}" hops=0 dir="" base="" target=""
+	while [[ -L ${probe} && ${hops} -lt 40 ]]; do
+		dir="$(cd -P -- "$(dirname -- "${probe}")" 2>/dev/null && pwd -P)" || return 1
+		target="$(readlink -- "${probe}" 2>/dev/null)" || return 1
+		if [[ ${target} == /* ]]; then
+			probe="${target}"
+		else
+			probe="${dir}/${target}"
+		fi
+		hops=$((hops + 1))
+	done
+	[[ ! -L ${probe} && -e ${probe} ]] || return 1
+	if [[ -d ${probe} ]]; then
+		cd -P -- "${probe}" 2>/dev/null && pwd -P
+		return
+	fi
+	dir="$(cd -P -- "$(dirname -- "${probe}")" 2>/dev/null && pwd -P)" || return 1
+	base="$(basename -- "${probe}")"
+	printf '%s/%s' "${dir%/}" "${base}"
 }
 
 path_is_within() {
@@ -104,7 +163,7 @@ path_is_within() {
 
 	if [[ ${clean_root} == "/" ]]; then
 		[[ ${clean_candidate} == /* ]]
-		return $?
+		return
 	fi
 	[[ ${clean_candidate} == "${clean_root}" || ${clean_candidate} == "${clean_root}/"* ]]
 }
@@ -116,80 +175,60 @@ add_forbidden_root() {
 	fi
 }
 
+is_forbidden_path() {
+	local canon_path="$1"
+	local root
+	for root in "${AGENT_STATUS_FORBIDDEN_ROOTS[@]}"; do
+		[[ -z ${root} ]] && continue
+		if path_is_within "${canon_path}" "${root}"; then
+			return 0
+		fi
+	done
+	return 1
+}
+
 sanitize_display_str() {
 	local raw="$1"
-	printf '%s' "${raw}" | jq -Rr '
-		gsub("\u001b\\[[0-9;?]*[ -/]*[@-~]"; "")
-		| gsub("\u001b\\][^\u0007\u001b]*(\u0007|\u001b\\\\)"; "")
-		| gsub("[\u0000-\u001f\u007f]"; " ")
-		| gsub("[\u200e\u200f\u202a-\u202e\u2066-\u2069]"; "")
-		| gsub("  +"; " ")
-		| sub("^ +"; "")
-		| sub(" +$"; "")
-	'
+	[[ -z ${raw} ]] && return 0
+	printf '%s' "${raw}" | jq -rRs "${AGENT_STATUS_JQ_HELPERS} sanitize"
 }
 
 build_sanitized_path() {
 	local raw_path="${1:-${PATH:-}}"
+	local -a entries=()
 	local -a kept=()
-	local entry canon_entry root blocked
-	local IFS=':'
+	local entry canon_entry
+	IFS=':' read -r -a entries <<<"${raw_path}"
 
-	for entry in ${raw_path}; do
+	for entry in "${entries[@]}"; do
 		[[ -z ${entry} || ${entry} == "." || ${entry} == ".." ]] && continue
 		[[ ${entry} == /* ]] || continue
 		[[ -d ${entry} ]] || continue
 		canon_entry="$(canonicalize_path "${entry}" 2>/dev/null || true)"
 		[[ -n ${canon_entry} ]] || continue
-
-		blocked=0
-		for root in "${AGENT_STATUS_FORBIDDEN_ROOTS[@]}"; do
-			[[ -z ${root} ]] && continue
-			if path_is_within "${canon_entry}" "${root}"; then
-				blocked=1
-				break
-			fi
-		done
-		[[ ${blocked} -eq 1 ]] && continue
+		is_forbidden_path "${canon_entry}" && continue
 		kept+=("${canon_entry}")
 	done
 
-	local out=""
-	local item
-	for item in "${kept[@]}"; do
-		if [[ -z ${out} ]]; then
-			out="${item}"
-		else
-			out="${out}:${item}"
-		fi
-	done
-	printf '%s' "${out}"
+	local IFS=':'
+	printf '%s' "${kept[*]:-}"
 }
 
 resolve_trusted_bin() {
 	local cmd_name="$1"
 	local sanitized_path="${2:-${PATH:-}}"
-	local dir candidate canon_bin root blocked
-	local IFS=':'
+	local -a dirs=()
+	local dir candidate canon_bin
 
 	[[ -z ${cmd_name} || ${cmd_name} == */* ]] && return 1
-	for dir in ${sanitized_path}; do
+	IFS=':' read -r -a dirs <<<"${sanitized_path}"
+	for dir in "${dirs[@]}"; do
 		[[ -z ${dir} || ${dir} != /* ]] && continue
 		candidate="${dir}/${cmd_name}"
 		[[ -f ${candidate} && -x ${candidate} ]] || continue
 		canon_bin="$(canonicalize_path "${candidate}" 2>/dev/null || true)"
 		[[ -n ${canon_bin} ]] || continue
-
-		blocked=0
-		for root in "${AGENT_STATUS_FORBIDDEN_ROOTS[@]}"; do
-			[[ -z ${root} ]] && continue
-			if path_is_within "${canon_bin}" "${root}"; then
-				blocked=1
-				break
-			fi
-		done
-		[[ ${blocked} -eq 1 ]] && continue
-
+		is_forbidden_path "${canon_bin}" && continue
 		printf '%s' "${candidate}"
 		return 0
 	done
@@ -202,19 +241,9 @@ help_has_flag() {
 	grep -Eq -- "(^|[[:space:],])${flag_name}([[:space:],=]|$)" "${help_file}"
 }
 
-find_timeout_bin() {
-	local bin=""
-	bin="$(resolve_trusted_bin "timeout" "${PATH:-}" 2>/dev/null || true)"
-	if [[ -z ${bin} ]]; then
-		bin="$(resolve_trusted_bin "gtimeout" "${PATH:-}" 2>/dev/null || true)"
-	fi
-	printf '%s' "${bin}"
-}
-
 # Run a command safely without shell interpolation, closed stdin, monotonic timeout,
 # and streaming stdout/stderr byte caps.
-# Sets global variables:
-#   RUNNER_EXIT_CODE, RUNNER_TIMED_OUT (0|1), RUNNER_STDOUT_TRUNCATED (0|1), RUNNER_STDERR_TRUNCATED (0|1)
+# Sets: RUNNER_EXIT_CODE, RUNNER_TIMED_OUT (0|1), RUNNER_STDOUT_TRUNCATED (0|1), RUNNER_STDERR_TRUNCATED (0|1)
 run_bounded_cmd() {
 	local timeout_secs="$1"
 	local max_out="$2"
@@ -222,9 +251,7 @@ run_bounded_cmd() {
 	local out_file="$4"
 	local err_file="$5"
 	shift 5
-	if [[ ${1:-} == "--" ]]; then
-		shift
-	fi
+	[[ ${1:-} == "--" ]] && shift
 
 	RUNNER_EXIT_CODE=1
 	RUNNER_TIMED_OUT=0
@@ -239,45 +266,70 @@ run_bounded_cmd() {
 		return 0
 	fi
 
-	local tmp_dir err_fifo raw_out raw_err err_pid timeout_bin
+	local cache_key="${PATH:-}|${#AGENT_STATUS_FORBIDDEN_ROOTS[@]}"
+	if [[ ${AGENT_STATUS_TIMEOUT_CACHE_KEY} != "${cache_key}" ]]; then
+		AGENT_STATUS_TIMEOUT_BIN="$(resolve_trusted_bin "timeout" "${PATH:-}" 2>/dev/null || resolve_trusted_bin "gtimeout" "${PATH:-}" 2>/dev/null || true)"
+		AGENT_STATUS_TIMEOUT_CACHE_KEY="${cache_key}"
+	fi
+
+	local tmp_dir err_fifo raw_out raw_err err_pid
 	tmp_dir="$(make_temp_dir)"
 	err_fifo="${tmp_dir}/stderr.fifo"
 	raw_out="${tmp_dir}/stdout.raw"
 	raw_err="${tmp_dir}/stderr.raw"
 	mkfifo "${err_fifo}"
 
-	head -c "$((max_err + 1))" <"${err_fifo}" >"${raw_err}" &
+	# Drain any excess stderr to /dev/null after capping so noisy children do not get SIGPIPE.
+	{
+		head -c "$((max_err + 1))" >"${raw_err}"
+		cat >/dev/null
+	} <"${err_fifo}" &
 	err_pid=$!
 
-	timeout_bin="$(find_timeout_bin)"
 	local cmd_rc=0
 	set +e
-	if [[ -n ${timeout_bin} ]]; then
-		"${timeout_bin}" --kill-after=1s "${timeout_secs}s" "$@" </dev/null 2>"${err_fifo}" |
+	if [[ -n ${AGENT_STATUS_TIMEOUT_BIN} ]]; then
+		"${AGENT_STATUS_TIMEOUT_BIN}" --kill-after=1s "${timeout_secs}s" "$@" </dev/null 2>"${err_fifo}" |
 			head -c "$((max_out + 1))" >"${raw_out}"
 		cmd_rc=${PIPESTATUS[0]}
 	else
-		"$@" </dev/null 2>"${err_fifo}" |
-			head -c "$((max_out + 1))" >"${raw_out}"
-		cmd_rc=${PIPESTATUS[0]}
+		local out_fifo="${tmp_dir}/stdout.fifo"
+		local timed_flag="${tmp_dir}/timed_out"
+		mkfifo "${out_fifo}"
+		head -c "$((max_out + 1))" <"${out_fifo}" >"${raw_out}" &
+		local out_pid=$!
+		"$@" </dev/null >"${out_fifo}" 2>"${err_fifo}" &
+		local child_pid=$!
+		(
+			sleep "${timeout_secs}"
+			if kill -0 "${child_pid}" 2>/dev/null; then
+				: >"${timed_flag}"
+				kill -TERM "${child_pid}" 2>/dev/null || true
+				sleep 1
+				kill -KILL "${child_pid}" 2>/dev/null || true
+			fi
+		) &
+		local watch_pid=$!
+		wait "${child_pid}"
+		cmd_rc=$?
+		kill "${watch_pid}" 2>/dev/null || true
+		wait "${watch_pid}" 2>/dev/null || true
+		wait "${out_pid}" 2>/dev/null || true
+		[[ -f ${timed_flag} ]] && cmd_rc=124
 	fi
 	set -e
 
 	wait "${err_pid}" 2>/dev/null || true
 
 	local out_bytes=0 err_bytes=0
-	if [[ -f ${raw_out} ]]; then
-		out_bytes="$(wc -c <"${raw_out}")"
-	fi
-	if [[ -f ${raw_err} ]]; then
-		err_bytes="$(wc -c <"${raw_err}")"
-	fi
+	[[ -f ${raw_out} ]] && out_bytes="$(wc -c <"${raw_out}")"
+	[[ -f ${raw_err} ]] && err_bytes="$(wc -c <"${raw_err}")"
 
 	if [[ ${out_bytes} -gt ${max_out} ]]; then
 		RUNNER_STDOUT_TRUNCATED=1
 		head -c "${max_out}" "${raw_out}" >"${out_file}"
 	elif [[ -f ${raw_out} ]]; then
-		cp -- "${raw_out}" "${out_file}"
+		mv -- "${raw_out}" "${out_file}"
 	else
 		: >"${out_file}"
 	fi
@@ -286,18 +338,18 @@ run_bounded_cmd() {
 		RUNNER_STDERR_TRUNCATED=1
 		head -c "${max_err}" "${raw_err}" >"${err_file}"
 	elif [[ -f ${raw_err} ]]; then
-		cp -- "${raw_err}" "${err_file}"
+		mv -- "${raw_err}" "${err_file}"
 	else
 		: >"${err_file}"
 	fi
 
+	rm -rf -- "${tmp_dir}"
+
+	RUNNER_EXIT_CODE="${cmd_rc}"
 	if [[ ${cmd_rc} -eq 124 || ${cmd_rc} -eq 137 ]]; then
 		RUNNER_TIMED_OUT=1
-		RUNNER_EXIT_CODE="${cmd_rc}"
 	elif [[ ${RUNNER_STDOUT_TRUNCATED} -eq 1 ]]; then
 		RUNNER_EXIT_CODE=0
-	else
-		RUNNER_EXIT_CODE="${cmd_rc}"
 	fi
 	return 0
 }

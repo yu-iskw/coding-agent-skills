@@ -35,6 +35,7 @@ esac
 		"--provider nonexistent" \
 		"--timeout 0" \
 		"--timeout 61" \
+		"--session=" \
 		"--capabilities --session x" \
 		"--capabilities --needs-attention" \
 		"--capabilities --include-finished" \

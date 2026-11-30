@@ -187,6 +187,23 @@ esac
 	set -e
 	assert_eq "${rc}" "0" "ANSI-only ID / whitespace state exits 0"
 	validate_envelope_schema "${out}" "ANSI-only ID / whitespace state passes schema"
+
+	# state="stopped" with live pid=123 must map process_status to "unknown" (never "alive")
+	make_fake_bin "${bin_dir}" "claude" "
+case \"\$1\" in
+  --version) echo 'claude 2.1.0' ;;
+  agents)
+    if [[ \"\$2\" == '--help' ]]; then echo 'claude agents --json --cwd PATH'; exit 0; fi
+    printf '[{\"id\":\"s-st\",\"sessionId\":\"sid-st-pid\",\"cwd\":\"%s\",\"state\":\"stopped\",\"pid\":123}]\n' '${repo}'
+    ;;
+esac
+"
+	set +e
+	out="$(PATH="${test_path}" bash "${AGENT_STATUS_BIN}" --provider claude-native --scope repo --cwd "${repo}" --format json)"
+	rc=$?
+	set -e
+	assert_eq "${rc}" "0" "stopped+pid exits 0"
+	assert_jq "${out}" '(.sessions[] | select(.id=="claude-native:sid-st-pid") | (.session_status=="stopped" and .process_status=="unknown" and .execution.outcome=="unknown"))' "state=stopped with live pid maps process_status to unknown"
 }
 
 test_claude_native_suite

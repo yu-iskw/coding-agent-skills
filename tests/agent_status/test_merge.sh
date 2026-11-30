@@ -65,7 +65,7 @@ esac
 	set -e
 	assert_eq "${rc}" "0" "AC-23/24 merge run exits 0"
 	validate_envelope_schema "${out1}" "AC-23/24 merged envelope valid"
-	assert_jq "${out1}" '(.sessions[] | select(.id=="claude-native:sess-shared-1") | (.session_status=="running" and .task.id=="task-42" and (.identities | length)==4 and any(.diagnostics[]; .code=="stale_observation")))' "AC-23/24 merges verified session_id and fresh beats stale"
+	assert_jq "${out1}" '(.sessions[] | select(.id=="claude-native:sess-shared-1") | (.session_status=="running" and .task.id=="task-42" and .execution_host.id=="orca:rt-1" and (.identities | length)==4 and any(.diagnostics[]; .code=="stale_observation") and (any(.diagnostics[]; .code=="identity_ambiguous") | not)))' "AC-23/24 merges verified session_id cleanly without false-positive identity_ambiguous"
 	assert_jq "${out1}" '(.sessions[] | select(.id=="claude-native:bg-only") | any(.diagnostics[]; .code=="identity_ambiguous"))' "AC-23 unproven overlap keeps separate row with identity_ambiguous"
 	assert_jq "${out1}" '(.sessions[] | select(.id=="orca:term-only") | any(.diagnostics[]; .code=="identity_ambiguous"))' "AC-23 unproven manager row flagged identity_ambiguous"
 

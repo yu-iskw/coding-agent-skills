@@ -11,15 +11,8 @@ render_output() {
 	fi
 
 	jq -r '
-		def esc:
-			tostring
-			| gsub("\u001b\\[[0-9;?]*[ -/]*[@-~]"; "")
-			| gsub("\u001b\\][^\u0007\u001b]*(\u0007|\u001b\\\\)"; "")
-			| gsub("[\u0000-\u001f\u007f]"; " ")
-			| gsub("[\u200e\u200f\u202a-\u202e\u2066-\u2069]"; "")
-			| gsub("  +"; " ")
-			| sub("^ +"; "")
-			| sub(" +$"; "");
+		'"${AGENT_STATUS_JQ_HELPERS}"'
+		def esc: sanitize;
 
 		"Scope: \(.query.scope | esc) | Coverage: \(.coverage | esc) | Observed: \(.observed_at | esc)",
 		"Providers:",

@@ -15,12 +15,24 @@ SCOPE_ERROR_MSG=""
 declare -a SCOPE_WORKTREE_ROOTS=()
 declare -a SCOPE_WORKTREE_BRANCHES=()
 
+# Cached git binary and per-run workspace classification cache:
+AGENT_STATUS_GIT_CACHE_KEY=""
+AGENT_STATUS_GIT_BIN=""
+declare -A SCOPE_CLASSIFY_CACHE=()
+WS_AUTHORIZED=0
+WS_JSON=""
+
+readonly AGENT_STATUS_UNAUTH_WS_JSON='{"authorized":false,"relationship":"unknown","relative_path":null,"branch":null}'
+
 run_clean_git() {
 	local target_dir="$1"
 	shift
-	local git_bin=""
-	git_bin="$(resolve_trusted_bin "git" "${PATH:-}" 2>/dev/null || true)"
-	[[ -n ${git_bin} ]] || return 127
+	local cache_key="${PATH:-}|${#AGENT_STATUS_FORBIDDEN_ROOTS[@]}"
+	if [[ ${AGENT_STATUS_GIT_CACHE_KEY} != "${cache_key}" ]]; then
+		AGENT_STATUS_GIT_BIN="$(resolve_trusted_bin "git" "${PATH:-}" 2>/dev/null || true)"
+		AGENT_STATUS_GIT_CACHE_KEY="${cache_key}"
+	fi
+	[[ -n ${AGENT_STATUS_GIT_BIN} ]] || return 127
 	env \
 		-u GIT_DIR \
 		-u GIT_WORK_TREE \
@@ -29,7 +41,7 @@ run_clean_git() {
 		-u GIT_ALTERNATE_OBJECT_DIRECTORIES \
 		-u GIT_COMMON_DIR \
 		GIT_TERMINAL_PROMPT=0 \
-		"${git_bin}" -C "${target_dir}" "$@"
+		"${AGENT_STATUS_GIT_BIN}" -C "${target_dir}" "$@"
 }
 
 git_common_dir_for_dir() {
@@ -76,7 +88,7 @@ parse_git_worktrees() {
 	local -a parsed_roots=()
 	local -a parsed_branches=()
 	local wt_path="" wt_branch="" wt_detached=0 token=""
-	while IFS= read -r -d '' token; do
+	while IFS= read -r -d '' token || [[ -n ${wt_path} ]]; do
 		if [[ -z ${token} ]]; then
 			if [[ -n ${wt_path} ]]; then
 				local canon_wt=""
@@ -98,37 +110,13 @@ parse_git_worktrees() {
 			continue
 		fi
 		case "${token}" in
-		worktree\ *)
-			wt_path="${token#worktree }"
-			;;
-		branch\ refs/heads/*)
-			wt_branch="${token#branch refs/heads/}"
-			;;
-		branch\ *)
-			wt_branch="${token#branch }"
-			;;
-		detached)
-			wt_detached=1
-			;;
+		worktree\ *) wt_path="${token#worktree }" ;;
+		branch\ refs/heads/*) wt_branch="${token#branch refs/heads/}" ;;
+		branch\ *) wt_branch="${token#branch }" ;;
+		detached) wt_detached=1 ;;
 		*) ;;
 		esac
 	done <"${tmp_porcelain}"
-
-	# Handle trailing block if input lacked final NUL
-	if [[ -n ${wt_path} ]]; then
-		local canon_wt=""
-		if [[ -d ${wt_path} ]]; then
-			canon_wt="$(canonicalize_path "${wt_path}" 2>/dev/null || true)"
-		fi
-		if [[ -n ${canon_wt} ]]; then
-			parsed_roots+=("${canon_wt}")
-			if [[ ${wt_detached} -eq 1 ]]; then
-				parsed_branches+=("")
-			else
-				parsed_branches+=("${wt_branch}")
-			fi
-		fi
-	fi
 
 	if [[ ${#parsed_roots[@]} -eq 0 ]]; then
 		local br=""
@@ -153,12 +141,12 @@ parse_git_worktrees() {
 	done
 
 	for idx in "${!parsed_roots[@]}"; do
+		if [[ ${current_added} -eq 1 && ${parsed_roots[${idx}]} == "${current_top}" ]]; then
+			continue
+		fi
 		if [[ ${#final_roots[@]} -ge ${AGENT_STATUS_MAX_WORKTREES} ]]; then
 			SCOPE_SCOPE_TRUNCATED=1
 			break
-		fi
-		if [[ ${current_added} -eq 1 && ${parsed_roots[${idx}]} == "${current_top}" ]]; then
-			continue
 		fi
 		final_roots+=("${parsed_roots[${idx}]}")
 		final_branches+=("${parsed_branches[${idx}]}")
@@ -181,6 +169,7 @@ resolve_scope() {
 	SCOPE_ERROR_MSG=""
 	SCOPE_WORKTREE_ROOTS=()
 	SCOPE_WORKTREE_BRANCHES=()
+	SCOPE_CLASSIFY_CACHE=()
 
 	if [[ ! -d ${requested_cwd} ]]; then
 		SCOPE_ERROR_CODE="scope_unresolved"
@@ -219,20 +208,13 @@ resolve_scope() {
 		parse_git_worktrees "${canon_cwd}" "${toplevel}"
 		return 0
 		;;
-	workspace)
-		SCOPE_WORKTREE_ROOTS=("${canon_cwd}")
-		SCOPE_WORKTREE_BRANCHES=("")
-		if resolve_trusted_bin "git" "${PATH:-}" >/dev/null 2>&1; then
-			SCOPE_GIT_COMMON_DIR="$(git_common_dir_for_dir "${canon_cwd}" 2>/dev/null || true)"
-			SCOPE_REPO_TOPLEVEL="$(git_toplevel_for_dir "${canon_cwd}" 2>/dev/null || true)"
+	workspace | all-local)
+		if [[ ${requested_scope} == "workspace" ]]; then
+			SCOPE_WORKTREE_ROOTS=("${canon_cwd}")
+			SCOPE_WORKTREE_BRANCHES=("")
 		fi
-		return 0
-		;;
-	all-local)
-		if resolve_trusted_bin "git" "${PATH:-}" >/dev/null 2>&1; then
-			SCOPE_GIT_COMMON_DIR="$(git_common_dir_for_dir "${canon_cwd}" 2>/dev/null || true)"
-			SCOPE_REPO_TOPLEVEL="$(git_toplevel_for_dir "${canon_cwd}" 2>/dev/null || true)"
-		fi
+		SCOPE_GIT_COMMON_DIR="$(git_common_dir_for_dir "${canon_cwd}" 2>/dev/null || true)"
+		SCOPE_REPO_TOPLEVEL="$(git_toplevel_for_dir "${canon_cwd}" 2>/dev/null || true)"
 		return 0
 		;;
 	*)
@@ -243,7 +225,16 @@ resolve_scope() {
 	esac
 }
 
-# Check if candidate_dir has an independent nested .git repository strictly below root_dir.
+init_query_roots() {
+	local scope="$1"
+	QUERY_ROOTS=()
+	if [[ ${scope} == "all-local" ]]; then
+		QUERY_ROOTS+=("")
+	else
+		QUERY_ROOTS=("${SCOPE_WORKTREE_ROOTS[@]}")
+	fi
+}
+
 has_nested_independent_repo() {
 	local candidate_dir="$1"
 	local root_dir="$2"
@@ -266,132 +257,126 @@ has_nested_independent_repo() {
 	return 1
 }
 
-# Classify a provider-reported cwd against the resolved scope.
-# Prints JSON: {"authorized":true|false,"relationship":"...","relative_path":"..."|null,"branch":"..."|null}
+set_unauth_workspace() {
+	local cache_key="$1"
+	WS_AUTHORIZED=0
+	WS_JSON="${AGENT_STATUS_UNAUTH_WS_JSON}"
+	SCOPE_CLASSIFY_CACHE["${cache_key}"]="0|${WS_JSON}"
+}
+
+# Classify a provider-reported cwd against the resolved scope (memoized).
+# Sets globals: WS_AUTHORIZED (1|0) and WS_JSON.
 classify_session_workspace() {
 	local raw_session_cwd="${1:-}"
 	local raw_provider_branch="${2:-}"
+	local cache_key="${SCOPE_KIND}|${SCOPE_CWD}|${raw_session_cwd}|${raw_provider_branch}"
 
-	if [[ ${SCOPE_KIND} == "all-local" ]]; then
-		local rel_json="null"
-		if [[ -n ${raw_session_cwd} && ${raw_session_cwd} == /* ]]; then
-			local canon_sess=""
-			if [[ -d ${raw_session_cwd} ]]; then
-				canon_sess="$(canonicalize_path "${raw_session_cwd}" 2>/dev/null || true)"
-			fi
-			if [[ -n ${canon_sess} ]] && path_is_within "${canon_sess}" "${SCOPE_CWD}"; then
-				if [[ ${canon_sess} == "${SCOPE_CWD}" ]]; then
-					rel_json="$(jq -cn --arg r "." '$r')"
-				else
-					local rel_part="${canon_sess#"${SCOPE_CWD%/}/"}"
-					local safe_rel
-					safe_rel="$(sanitize_display_str "${rel_part}")"
-					rel_json="$(jq -cn --arg r "${safe_rel}" '$r')"
-				fi
-			fi
-		fi
-		local branch_json="null"
-		if [[ -n ${raw_provider_branch} ]]; then
-			local safe_branch
-			safe_branch="$(sanitize_display_str "${raw_provider_branch}")"
-			[[ -n ${safe_branch} ]] && branch_json="$(jq -cn --arg b "${safe_branch}" '$b')"
-		fi
-		jq -cn --argjson rel "${rel_json}" --argjson br "${branch_json}" \
-			'{authorized: true, relationship: "all_local", relative_path: $rel, branch: $br}'
+	if [[ -n ${SCOPE_CLASSIFY_CACHE["${cache_key}"]+x} ]]; then
+		local cached="${SCOPE_CLASSIFY_CACHE["${cache_key}"]}"
+		WS_AUTHORIZED="${cached%%|*}"
+		WS_JSON="${cached#*|}"
 		return 0
 	fi
 
-	# Scoped modes require an absolute local path.
-	if [[ -z ${raw_session_cwd} || ${raw_session_cwd} != /* ]]; then
-		jq -cn '{authorized: false, relationship: "unknown", relative_path: null, branch: null}'
-		return 0
-	fi
-
+	local relationship="unknown" rel_raw="" branch_raw="" has_rel=0
 	local canon_sess=""
-	if [[ -d ${raw_session_cwd} ]]; then
+	if [[ -n ${raw_session_cwd} && ${raw_session_cwd} == /* && -d ${raw_session_cwd} ]]; then
 		canon_sess="$(canonicalize_path "${raw_session_cwd}" 2>/dev/null || true)"
 	fi
-	if [[ -z ${canon_sess} ]]; then
-		jq -cn '{authorized: false, relationship: "unknown", relative_path: null, branch: null}'
-		return 0
-	fi
 
-	if [[ ${SCOPE_KIND} == "workspace" ]]; then
-		if ! path_is_within "${canon_sess}" "${SCOPE_CWD}"; then
-			jq -cn '{authorized: false, relationship: "unknown", relative_path: null, branch: null}'
+	case "${SCOPE_KIND}" in
+	all-local)
+		relationship="all_local"
+		branch_raw="${raw_provider_branch}"
+		if [[ -n ${canon_sess} ]] && path_is_within "${canon_sess}" "${SCOPE_CWD}"; then
+			has_rel=1
+			if [[ ${canon_sess} == "${SCOPE_CWD}" ]]; then
+				rel_raw="."
+			else
+				rel_raw="${canon_sess#"${SCOPE_CWD%/}/"}"
+			fi
+		fi
+		;;
+	workspace)
+		if [[ -z ${canon_sess} ]] || ! path_is_within "${canon_sess}" "${SCOPE_CWD}" ||
+			has_nested_independent_repo "${canon_sess}" "${SCOPE_CWD}" "${SCOPE_GIT_COMMON_DIR}"; then
+			set_unauth_workspace "${cache_key}"
 			return 0
 		fi
-		if has_nested_independent_repo "${canon_sess}" "${SCOPE_CWD}" "${SCOPE_GIT_COMMON_DIR}"; then
-			jq -cn '{authorized: false, relationship: "unknown", relative_path: null, branch: null}'
-			return 0
-		fi
-		local rel="." relationship="workspace_root"
-		if [[ ${canon_sess} != "${SCOPE_CWD}" ]]; then
+		has_rel=1
+		branch_raw="${raw_provider_branch}"
+		if [[ ${canon_sess} == "${SCOPE_CWD}" ]]; then
+			relationship="workspace_root"
+			rel_raw="."
+		else
 			relationship="subdirectory"
-			rel="$(sanitize_display_str "${canon_sess#"${SCOPE_CWD%/}/"}")"
+			rel_raw="${canon_sess#"${SCOPE_CWD%/}/"}"
 		fi
-		local branch_json="null"
-		if [[ -n ${raw_provider_branch} ]]; then
-			local safe_branch
-			safe_branch="$(sanitize_display_str "${raw_provider_branch}")"
-			[[ -n ${safe_branch} ]] && branch_json="$(jq -cn --arg b "${safe_branch}" '$b')"
+		;;
+	repo)
+		if [[ -z ${canon_sess} ]]; then
+			set_unauth_workspace "${cache_key}"
+			return 0
 		fi
-		jq -cn --arg rel_kind "${relationship}" --arg rel "${rel}" --argjson br "${branch_json}" \
-			'{authorized: true, relationship: $rel_kind, relative_path: $rel, branch: $br}'
-		return 0
-	fi
-
-	# SCOPE_KIND == "repo": pick the longest matching worktree root so nested
-	# linked worktrees (e.g. .claude/worktrees/feat1) are not shadowed by checkout_root.
-	local matched_idx=-1 matched_len=-1 idx=0 wt_root=""
-	for idx in "${!SCOPE_WORKTREE_ROOTS[@]}"; do
-		wt_root="${SCOPE_WORKTREE_ROOTS[${idx}]}"
-		if path_is_within "${canon_sess}" "${wt_root}"; then
-			if [[ ${#wt_root} -gt ${matched_len} ]]; then
+		# Pick the longest matching worktree root so nested linked worktrees
+		# (e.g. .claude/worktrees/feat1) are not shadowed by checkout_root.
+		local matched_idx=-1 matched_len=-1 idx=0 wt_root=""
+		for idx in "${!SCOPE_WORKTREE_ROOTS[@]}"; do
+			wt_root="${SCOPE_WORKTREE_ROOTS[${idx}]}"
+			if path_is_within "${canon_sess}" "${wt_root}" && [[ ${#wt_root} -gt ${matched_len} ]]; then
 				matched_idx="${idx}"
 				matched_len=${#wt_root}
 			fi
+		done
+		if [[ ${matched_idx} -lt 0 ]]; then
+			set_unauth_workspace "${cache_key}"
+			return 0
 		fi
-	done
-
-	if [[ ${matched_idx} -lt 0 ]]; then
-		jq -cn '{authorized: false, relationship: "unknown", relative_path: null, branch: null}'
-		return 0
-	fi
-
-	wt_root="${SCOPE_WORKTREE_ROOTS[${matched_idx}]}"
-	if has_nested_independent_repo "${canon_sess}" "${wt_root}" "${SCOPE_GIT_COMMON_DIR}"; then
-		jq -cn '{authorized: false, relationship: "unknown", relative_path: null, branch: null}'
-		return 0
-	fi
-
-	local wt_branch="${SCOPE_WORKTREE_BRANCHES[${matched_idx}]:-}"
-	local final_branch="${wt_branch}"
-	if [[ -z ${final_branch} && -n ${raw_provider_branch} ]]; then
-		final_branch="${raw_provider_branch}"
-	fi
-	final_branch="$(sanitize_display_str "${final_branch}")"
-	local branch_json="null"
-	[[ -n ${final_branch} ]] && branch_json="$(jq -cn --arg b "${final_branch}" '$b')"
-
-	local rel="." relationship="checkout_root"
-	if [[ ${wt_root} == "${SCOPE_REPO_TOPLEVEL}" ]]; then
-		if [[ ${canon_sess} == "${SCOPE_REPO_TOPLEVEL}" ]]; then
-			relationship="checkout_root"
-			rel="."
+		wt_root="${SCOPE_WORKTREE_ROOTS[${matched_idx}]}"
+		if has_nested_independent_repo "${canon_sess}" "${wt_root}" "${SCOPE_GIT_COMMON_DIR}"; then
+			set_unauth_workspace "${cache_key}"
+			return 0
+		fi
+		has_rel=1
+		branch_raw="${SCOPE_WORKTREE_BRANCHES[${matched_idx}]:-}"
+		[[ -z ${branch_raw} ]] && branch_raw="${raw_provider_branch}"
+		if [[ ${wt_root} == "${SCOPE_REPO_TOPLEVEL}" ]]; then
+			if [[ ${canon_sess} == "${SCOPE_REPO_TOPLEVEL}" ]]; then
+				relationship="checkout_root"
+				rel_raw="."
+			else
+				relationship="subdirectory"
+				rel_raw="${canon_sess#"${SCOPE_REPO_TOPLEVEL}/"}"
+			fi
 		else
-			relationship="subdirectory"
-			rel="$(sanitize_display_str "${canon_sess#"${SCOPE_REPO_TOPLEVEL}/"}")"
+			relationship="linked_worktree"
+			if [[ ${canon_sess} == "${wt_root}" ]]; then
+				rel_raw="."
+			else
+				rel_raw="${canon_sess#"${wt_root}/"}"
+			fi
 		fi
-	else
-		relationship="linked_worktree"
-		if [[ ${canon_sess} == "${wt_root}" ]]; then
-			rel="."
-		else
-			rel="$(sanitize_display_str "${canon_sess#"${wt_root}/"}")"
-		fi
-	fi
+		;;
+	*)
+		set_unauth_workspace "${cache_key}"
+		return 0
+		;;
+	esac
 
-	jq -cn --arg rel_kind "${relationship}" --arg rel "${rel}" --argjson br "${branch_json}" \
-		'{authorized: true, relationship: $rel_kind, relative_path: $rel, branch: $br}'
+	WS_AUTHORIZED=1
+	WS_JSON="$(jq -cn \
+		--arg rel_kind "${relationship}" \
+		--arg rel_raw "${rel_raw}" \
+		--argjson has_rel "${has_rel}" \
+		--arg br_raw "${branch_raw}" '
+		'"${AGENT_STATUS_JQ_HELPERS}"'
+		{
+			authorized: true,
+			relationship: $rel_kind,
+			relative_path: (if $has_rel == 1 then ($rel_raw | sanitize) else null end),
+			branch: clean_nonempty($br_raw)
+		}
+	')"
+	SCOPE_CLASSIFY_CACHE["${cache_key}"]="1|${WS_JSON}"
+	return 0
 }

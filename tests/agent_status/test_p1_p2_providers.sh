@@ -62,6 +62,31 @@ esac
 	assert_eq "${rc}" "1" "Orca remote hostScope rejected even when terminal list advertises --host"
 	assert_jq "${out}" '(.providers[] | select(.id=="orca") | .status) == "not_authorized"' "Orca remote hostScope produces not_authorized"
 
+	# Orca all-local enriches missing taskStatus from orchestration task-list
+	make_fake_bin "${bin_dir}" "orca" "
+case \"\$1\" in
+  --version) echo 'orca 1.4.2' ;;
+  status)
+    if [[ \"\${2:-}\" == '--help' ]]; then echo 'orca status --host local --json'; exit 0; fi
+    echo '{\"running\":true,\"hostScope\":\"local\",\"runtimeId\":\"rt-1\",\"omittedHosts\":[]}'
+    ;;
+  terminal)
+    if [[ \"\${3:-}\" == '--help' ]]; then echo 'orca terminal list --host local --worktree PATH --json'; exit 0; fi
+    jq -cn --arg r '${repo}' '[{terminalId:\"term-task\", agent:\"claude-code\", cwd:\$r, status:\"idle\", taskId:\"task-99\"}]'
+    ;;
+  orchestration)
+    if [[ \"\${3:-}\" == '--help' ]]; then echo 'orca orchestration task-list --host local --json'; exit 0; fi
+    echo '{\"tasks\":[{\"id\":\"task-99\",\"status\":\"succeeded\"}]}'
+    ;;
+esac
+"
+	set +e
+	out="$(PATH="${test_path}" bash "${AGENT_STATUS_BIN}" --provider orca --scope all-local --cwd "${repo}" --format json)"
+	rc=$?
+	set -e
+	assert_eq "${rc}" "0" "Orca all-local task-list enrichment exits 0"
+	assert_jq "${out}" '(.sessions[] | select(.id=="orca:term-task") | (.task.id=="task-99" and .task.status=="succeeded"))' "Orca all-local enriches task status from orchestration task-list"
+
 	# AC-21: Orca stopped -> claude-native still works
 	make_fake_bin "${bin_dir}" "orca" '
 case "$1" in
@@ -118,6 +143,36 @@ esac
 	assert_jq "${out}" '(.sessions[] | select(.id=="agent-deck:deck-wait-3") | .session_status) == "blocked"' "Agent Deck generic waiting maps to blocked"
 	assert_not_contains "${out}" "SECRET_PANE_LINE" "Agent Deck strips paneContent"
 	assert_not_contains "${out}" "SECRET_DECK_TITLE" "Agent Deck strips title"
+
+	# Fractional-second and offset ISO-8601 timestamps in Agent Deck normalize and detect staleness
+	make_fake_bin "${bin_dir}" "agent-deck" "
+case \"\$1\" in
+  --version) echo 'agent-deck 0.8.0' ;;
+  list)
+    if [[ \"\${2:-}\" == '--help' ]]; then echo 'agent-deck list --json --no-archived'; exit 0; fi
+    jq -cn --arg r '${repo}' --arg fresh '${now_ts%Z}.456Z' '{sessions:[
+      {id:\"deck-frac-fresh\", agent:\"codex\", cwd:\$r, status:\"running\", observedAt:\$fresh},
+      {id:\"deck-off-stale\", agent:\"codex\", cwd:\$r, status:\"idle\", observedAt:\"2020-01-01T00:00:00.123+02:00\"}
+    ]}'
+    ;;
+esac
+"
+	set +e
+	out="$(PATH="${test_path}" bash "${AGENT_STATUS_BIN}" --provider agent-deck --scope all-local --cwd "${repo}" --format json)"
+	rc=$?
+	set -e
+	assert_eq "${rc}" "0" "Agent Deck fractional/offset timestamps exit 0"
+	validate_envelope_schema "${out}" "Agent Deck fractional/offset timestamps pass schema"
+	assert_jq "${out}" '(.sessions[] | select(.id=="agent-deck:deck-frac-fresh") | .evidence[0].freshness) == "current"' "Fractional-second UTC timestamp treated as current"
+	assert_jq "${out}" '(.sessions[] | select(.id=="agent-deck:deck-off-stale") | (.evidence[0].freshness == "stale" and any(.diagnostics[]; .code == "stale_observation")))' "Timezone-offset timestamp normalized to UTC and flagged stale"
+
+	# AGENT_STATUS_ALLOW_PANE_DERIVED=0 disables Agent Deck
+	set +e
+	out="$(AGENT_STATUS_ALLOW_PANE_DERIVED=0 PATH="${test_path}" bash "${AGENT_STATUS_BIN}" --provider agent-deck --scope all-local --cwd "${repo}" --format json)"
+	rc=$?
+	set -e
+	assert_eq "${rc}" "1" "AGENT_STATUS_ALLOW_PANE_DERIVED=0 exits 1"
+	assert_jq "${out}" '(.providers[] | select(.id=="agent-deck") | .status) == "not_authorized"' "AGENT_STATUS_ALLOW_PANE_DERIVED=0 produces not_authorized"
 
 	# 3. Codex App Server (P2): notLoaded -> unknown (AC-26), active+waitingOnApproval, systemError
 	local codex_fix="${base}/codex.json"
