@@ -1,9 +1,9 @@
 ---
 name: antigravity-cli
-description: Executes coding, review, research, and automation tasks using Google Antigravity CLI (`agy`). Uses native fine-grained permission rules for interactive or headless execution.
+description: Executes coding, review, research, and automation tasks using Google Antigravity CLI (`agy`) with Gemini API key, Google Cloud ADC, or Gemini Enterprise auth only; refuses consumer Google-account logins for delegated or headless runs. Uses native fine-grained permission rules.
 ---
 
-# executing-antigravity
+# antigravity-cli
 
 ## Purpose
 
@@ -11,9 +11,29 @@ Use this skill to perform coding, review, research, or automation tasks with Goo
 
 Antigravity represents sensitive operations as permission resources such as `read_file(...)`, `write_file(...)`, `command(...)`, `read_url(...)`, `execute_url(...)`, `mcp(...)`, and `unsandboxed(...)` and evaluates configured rules using `deny > ask > allow` precedence.
 
+## Account and terms gate (required before any delegated run)
+
+When this skill is invoked by another agent, router, loop, queue, or wrapper, Google treats the run as third-party use. On a personal Google account (Google AI Free, Google AI Pro, or Google AI Ultra), that use is prohibited and can get Antigravity access suspended. See the [Antigravity FAQ](https://antigravity.google/docs/faq/) (rule checked 2026-12-01).
+
+Delegated or headless runs are allowed only with one of these auth modes ([install guide](https://antigravity.google/docs/install)):
+
+- **(a) Gemini API key:** `"modelProvider": "gemini"` in `~/.gemini/antigravity-cli/settings.json` **and** `GEMINI_API_KEY` exported. The key alone does nothing.
+- **(b) Google Cloud ADC:** `AGY_ADC_AUTH=true`.
+- **(c) Gemini Enterprise or pay-as-you-go business sign-in,** confirmed by the user.
+
+Run these preflight checks without printing secrets. Report only yes or no for the key.
+
+- Pass the gate if `modelProvider` equals `gemini` and `GEMINI_API_KEY` is non-empty; or `AGY_ADC_AUTH=true`; or the user has explicitly confirmed an Enterprise or business account.
+- If none applies, or the account type is unknown, **stop and report the blocker.** Do not run `agy`, and do not fall back to OAuth. Offer the user one of these options: switch to API-key mode, run `agy` interactively themselves, or pick another target.
+
+- **Never** run `agy` in loops, cron jobs, or queues on a consumer login.
+- **Never** rotate or switch Antigravity accounts.
+- **Never** read, copy, or reuse Antigravity OAuth tokens or keyring entries.
+- **Never** pass `--dangerously-skip-permissions`.
+
 ## Preflight
 
-Check the installed `agy` version and `agy --help` against the [headless reference](https://antigravity.google/docs/cli/headless/) and [permission rules](https://antigravity.google/docs/cli-permissions). Confirm the active account and effective settings. Preserve native model selection unless the user requests an eligible model. Use `--model "<model>"` only with a verified headless model ID.
+Check the installed `agy` version and `agy --help` against the [headless reference](https://antigravity.google/docs/cli/headless/) and [permission rules](https://antigravity.google/docs/cli-permissions). Pass the Account and terms gate, then confirm the effective settings. Preserve native model selection unless the user requests an eligible model. Use `--model "<model>"` only with a verified headless model ID.
 
 ## Capability Profiles
 
@@ -69,7 +89,7 @@ Treat this as an example, not a universal policy. Adapt targets to the repositor
 
 ### 4. Execute
 
-In an authorized workspace with verified policy, run one headless task:
+Run the command below only after the Account and terms gate passes. In an authorized workspace with verified policy, run one headless task:
 
 ```bash
 agy --prompt "Explain how the parser handles invalid input." --output-format json
@@ -95,6 +115,10 @@ After execution:
 - **ALWAYS** remember permission precedence: `deny > ask > allow`.
 - **DO NOT** reproduce Gemini CLI's `--yolo` mental model as a blanket Antigravity policy.
 - **DO NOT** broadly allow `command(*)`, `write_file(*)`, `mcp(*)`, `execute_url(*)`, or `unsandboxed(*)` merely for convenience.
+- **NEVER** run `agy` in loops, cron jobs, or queues on a consumer Google login.
+- **NEVER** rotate or switch Antigravity accounts.
+- **NEVER** read, copy, or reuse Antigravity OAuth tokens or keyring entries.
+- **NEVER** pass `--dangerously-skip-permissions`.
 - **KEEP** destructive commands, sensitive credential paths, and privileged operations denied unless the task explicitly and legitimately requires them.
 - **GATE** MCP mutations, browser actuation, network side effects, and unsandboxed execution according to their impact.
 - **REVIEW** diffs and validation output before treating the task as complete.

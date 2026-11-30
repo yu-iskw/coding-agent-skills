@@ -16,7 +16,7 @@ When upgrading from a version with the parallel orchestration skills, update pro
 
 <!-- START-SKILLS -->
 
-- **[antigravity-cli](skills/antigravity-cli/)**: Executes coding, review, research, and automation tasks using Google Antigravity CLI (`agy`). Uses native fine-grained permission rules for interactive or headless execution.
+- **[antigravity-cli](skills/antigravity-cli/)**: Executes coding, review, research, and automation tasks using Google Antigravity CLI (`agy`) with Gemini API key, Google Cloud ADC, or Gemini Enterprise auth only; refuses consumer Google-account logins for delegated or headless runs. Uses native fine-grained permission rules.
 - **[claude-code-cli](skills/claude-code-cli/)**: Delegates one task to Claude Code in print mode. Uses native permission modes and tool restrictions for scoped code review, editing, or validation.
 - **[codex-cli](skills/codex-cli/)**: Delegates one task to the OpenAI Codex CLI using codex exec and the narrowest supported sandbox and approval policy. Use for scoped code review, implementation, or validation.
 - **[copilot-cli](skills/copilot-cli/)**: Delegates one task to GitHub Copilot CLI in prompt mode. Uses a tool availability list and scoped approvals for code review, workspace edits, and targeted validation.
@@ -83,6 +83,16 @@ The `deepseek-harness-cli` skill is complementary: it describes how another agen
 ## Google Antigravity CLI and Gemini CLI
 
 The bundled `antigravity-cli` skill targets `agy`. Google moved individual Google AI Pro, Google AI Ultra, and free-tier Gemini CLI users to Antigravity CLI in June 2026. Gemini CLI remains available through supported enterprise licenses and API-key authentication. See [Google's announcement](https://github.com/google-gemini/gemini-cli/discussions/28017) and the [Gemini CLI headless reference](https://geminicli.com/docs/cli/headless/).
+
+> **Warning:** agent-driven `agy` or `gemini` on a personal Google login (Google AI Free, Google AI Pro, or Google AI Ultra) breaks Google's terms. See the [Antigravity FAQ](https://antigravity.google/docs/faq/) and the Gemini CLI terms updated 2026-04-10. The `antigravity-cli` adapter refuses this login for delegated or headless runs. It runs only with a Gemini API key, Google Cloud ADC, or Gemini Enterprise auth.
+
+For delegated use, set the Gemini API key in `~/.gemini/antigravity-cli/settings.json` and export it:
+
+```bash
+# ~/.gemini/antigravity-cli/settings.json
+#   {"modelProvider": "gemini"}
+export GEMINI_API_KEY="<your-gemini-api-key>"
+```
 
 ## Codex Plugin
 
