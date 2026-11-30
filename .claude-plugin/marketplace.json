@@ -1,20 +1,20 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
   "name": "coding-agent-skills",
-  "version": "0.3.0",
-  "description": "A marketplace of reusable coding-agent routing and CLI delegation skills.",
+  "version": "0.4.0",
+  "description": "A marketplace of reusable coding-agent routing, CLI delegation, and observability skills.",
   "owner": {
     "name": "yu-iskw",
     "url": "https://github.com/yu-iskw"
   },
   "metadata": {
-    "description": "Reusable skills for choosing a coding agent and model with project-specific routing rules and delegating through native CLI adapters."
+    "description": "Reusable skills for choosing a coding agent and model with project-specific routing rules, delegating through native CLI adapters, and observing accessible agent sessions."
   },
   "plugins": [
     {
       "name": "coding-agent-skills",
-      "version": "0.3.0",
-      "description": "Reusable skills for choosing a coding agent and model with project-specific routing rules and delegating through native CLI adapters.",
+      "version": "0.4.0",
+      "description": "Reusable skills for choosing a coding agent and model with project-specific routing rules, delegating through native CLI adapters, and observing accessible agent sessions.",
       "author": {
         "name": "yu-iskw",
         "url": "https://github.com/yu-iskw"
@@ -23,6 +23,8 @@
       "category": "productivity",
       "keywords": [
         "routing",
+        "observability",
+        "agent-status",
         "claude-code",
         "codex",
         "cursor",

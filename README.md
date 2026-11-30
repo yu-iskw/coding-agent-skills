@@ -16,6 +16,7 @@ When upgrading from a version with the parallel orchestration skills, update pro
 
 <!-- START-SKILLS -->
 
+- **[agent-status](skills/agent-status/)**: Discovers accessible coding agent sessions and reports runtime status, waiting reasons, task evidence, worktree association, and monitoring coverage. Use when checking running agents, blocked sessions, agent progress, completion, or which agents need attention. Read-only; does not launch or control agents.
 - **[antigravity-cli](skills/antigravity-cli/)**: Executes coding, review, research, and automation tasks using Google Antigravity CLI (`agy`). Uses native fine-grained permission rules for interactive or headless execution.
 - **[claude-code-cli](skills/claude-code-cli/)**: Delegates one task to Claude Code in print mode. Uses native permission modes and tool restrictions for scoped code review, editing, or validation.
 - **[codex-cli](skills/codex-cli/)**: Delegates one task to the OpenAI Codex CLI using codex exec and the narrowest supported sandbox and approval policy. Use for scoped code review, implementation, or validation.
@@ -163,6 +164,7 @@ To enable the plugin for all members of a project, add the following to
 Once installed, skills are available under the `coding-agent-skills` namespace:
 
 ```
+/coding-agent-skills:agent-status
 /coding-agent-skills:setup-agent-routing
 /coding-agent-skills:route-coding-task
 /coding-agent-skills:claude-code-cli

@@ -1,7 +1,7 @@
 {
   "name": "coding-agent-skills",
-  "version": "0.3.0",
-  "description": "Reusable skills for choosing a coding agent and model with project-specific routing rules and delegating through native CLI adapters.",
+  "version": "0.4.0",
+  "description": "Reusable skills for choosing a coding agent and model with project-specific routing rules, delegating through native CLI adapters, and observing accessible agent sessions.",
   "author": {
     "name": "yu-iskw",
     "url": "https://github.com/yu-iskw"
@@ -12,6 +12,8 @@
     "coding-agent",
     "skills",
     "routing",
+    "observability",
+    "agent-status",
     "claude-code",
     "codex",
     "cursor",

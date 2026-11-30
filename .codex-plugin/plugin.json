@@ -1,7 +1,7 @@
 {
   "name": "coding-agent-skills",
-  "version": "0.3.0",
-  "description": "Reusable skills for choosing a coding agent and model with project-specific routing rules and delegating through native CLI adapters.",
+  "version": "0.4.0",
+  "description": "Reusable skills for choosing a coding agent and model with project-specific routing rules, delegating through native CLI adapters, and observing accessible agent sessions.",
   "author": {
     "name": "yu-iskw",
     "url": "https://github.com/yu-iskw"
@@ -13,6 +13,8 @@
     "coding-agent",
     "skills",
     "routing",
+    "observability",
+    "agent-status",
     "claude-code",
     "codex",
     "cursor",
@@ -25,8 +27,8 @@
   ],
   "skills": "./skills/",
   "displayName": "Coding Agent Skills",
-  "shortDescription": "Choose and delegate to a coding agent.",
-  "longDescription": "Configure which coding agent, provider, and model fit your tasks. Use the selected native CLI adapter for Claude Code, Codex, Cursor, GitHub Copilot, Pi, fx, Antigravity, or DeepSeek Harness.",
+  "shortDescription": "Choose, delegate to, and observe coding agents.",
+  "longDescription": "Configure which coding agent, provider, and model fit your tasks, delegate through native CLI adapters, and inspect read-only session status and worktree coverage.",
   "developerName": "yu-iskw",
   "category": "productivity",
   "websiteURL": "https://github.com/yu-iskw/coding-agent-skills",
