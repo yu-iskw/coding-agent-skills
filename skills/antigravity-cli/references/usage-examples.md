@@ -2,6 +2,8 @@
 
 This reference shows how to apply least privilege when using Google Antigravity CLI (`agy`). The tiers are conventions of this repository; Antigravity itself evaluates fine-grained `allow`, `ask`, and `deny` resource rules.
 
+**Before any example:** pass the [Account and terms gate](../SKILL.md#account-and-terms-gate-required-before-any-delegated-run) in `SKILL.md`. Delegated runs need Gemini API key, Google Cloud ADC, or Gemini Enterprise auth. Do not run these examples on a consumer Google login.
+
 ## Tier 0: Analysis
 
 **Intent**: Review a repository without changing files or running commands.
@@ -22,7 +24,7 @@ Keep workspace reads available while denying mutation and command execution for 
 }
 ```
 
-After verifying that the effective rules cover the task, run:
+After verifying that the effective rules cover the task (API-key/ADC/Enterprise auth only), run:
 
 ```bash
 agy --prompt "Review the parser and identify untested edge cases." --output-format json
@@ -42,7 +44,7 @@ Prompt example:
 
 ## Tier 2: Controlled Autonomous Execution
 
-**Intent**: Implement a change and autonomously run a bounded validation set.
+**Intent**: Implement a change and autonomously run a bounded validation set. **Auth**: API-key/ADC/Enterprise auth only.
 
 Prefer explicit command patterns rather than a blanket command wildcard. For a Node.js project, for example:
 
