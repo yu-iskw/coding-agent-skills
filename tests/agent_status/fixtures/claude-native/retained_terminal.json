@@ -1,0 +1,33 @@
+[
+  {
+    "id": "ret-done-alive",
+    "sessionId": "sess-done-alive",
+    "cwd": "__REPO_ROOT__",
+    "state": "done",
+    "status": "idle",
+    "pid": 42001,
+    "startedAt": 1796024000000
+  },
+  {
+    "id": "ret-done-nolive",
+    "sessionId": "sess-done-nolive",
+    "cwd": "__REPO_ROOT__",
+    "state": "done",
+    "pid": null,
+    "startedAt": 1796024001000
+  },
+  {
+    "id": "ret-failed",
+    "sessionId": "sess-failed",
+    "cwd": "__REPO_ROOT__",
+    "state": "failed",
+    "pid": null
+  },
+  {
+    "id": "ret-stopped",
+    "sessionId": "sess-stopped",
+    "cwd": "__REPO_ROOT__",
+    "state": "stopped",
+    "pid": null
+  }
+]

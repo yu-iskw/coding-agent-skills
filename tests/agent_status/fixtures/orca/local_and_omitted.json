@@ -1,0 +1,32 @@
+{
+  "running": true,
+  "hostScope": "local",
+  "runtimeId": "rt-local-1",
+  "omittedHosts": ["ssh-remote-box"],
+  "terminals": [
+    {
+      "terminalId": "term-agent-1",
+      "agent": "claude-code",
+      "cwd": "__REPO_ROOT__",
+      "branch": "main",
+      "status": "running",
+      "nativeSessionId": "sess-shared-1",
+      "taskId": "task-42",
+      "taskStatus": "in_progress"
+    },
+    {
+      "terminalId": "term-shell-2",
+      "agent": "shell",
+      "kind": "terminal",
+      "cwd": "__REPO_ROOT__",
+      "status": "running"
+    },
+    {
+      "terminalId": "term-remote-3",
+      "agent": "codex",
+      "host": "ssh-remote-box",
+      "cwd": "__REPO_ROOT__",
+      "status": "running"
+    }
+  ]
+}

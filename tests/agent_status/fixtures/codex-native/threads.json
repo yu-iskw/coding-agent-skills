@@ -1,0 +1,32 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "result": {
+    "loadedIds": ["th-active-approval", "th-idle"],
+    "data": [
+      {
+        "id": "th-not-loaded",
+        "cwd": "__REPO_ROOT__",
+        "status": { "type": "notLoaded", "activeFlags": [] },
+        "preview": "SECRET_CODEX_PREVIEW",
+        "turns": [{ "text": "secret turn" }]
+      },
+      {
+        "id": "th-active-approval",
+        "cwd": "__REPO_ROOT__",
+        "gitInfo": { "branch": "feat/codex" },
+        "status": { "type": "active", "activeFlags": ["waitingOnApproval"] }
+      },
+      {
+        "id": "th-idle",
+        "cwd": "__REPO_ROOT__",
+        "status": { "type": "idle", "activeFlags": [] }
+      },
+      {
+        "id": "th-syserr",
+        "cwd": "__REPO_ROOT__",
+        "status": { "type": "systemError", "activeFlags": [] }
+      }
+    ]
+  }
+}

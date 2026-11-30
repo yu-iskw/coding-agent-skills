@@ -1,0 +1,71 @@
+[
+  {
+    "id": "bg-work",
+    "sessionId": "sess-work-1",
+    "cwd": "__REPO_ROOT__",
+    "kind": "background",
+    "state": "working",
+    "status": "busy",
+    "pid": 41001,
+    "startedAt": 1796024400000
+  },
+  {
+    "id": "bg-perm",
+    "sessionId": "sess-perm-2",
+    "cwd": "__WORKTREE__",
+    "kind": "background",
+    "state": "blocked",
+    "status": "waiting",
+    "waitingFor": "permission prompt",
+    "pid": 41002,
+    "startedAt": 1796024410000
+  },
+  {
+    "id": "bg-sandbox",
+    "sessionId": "sess-sbox-3",
+    "cwd": "__REPO_ROOT__",
+    "kind": "background",
+    "state": "blocked",
+    "status": "waiting",
+    "waitingFor": "sandbox request",
+    "pid": 41003
+  },
+  {
+    "id": "bg-input",
+    "sessionId": "sess-input-4",
+    "cwd": "__REPO_ROOT__",
+    "kind": "interactive",
+    "state": "blocked",
+    "status": "waiting",
+    "waitingFor": "input needed",
+    "pid": 41004
+  },
+  {
+    "id": "bg-worker",
+    "sessionId": "sess-worker-5",
+    "cwd": "__REPO_ROOT__",
+    "kind": "background",
+    "state": "blocked",
+    "status": "waiting",
+    "waitingFor": "worker request",
+    "pid": 41005
+  },
+  {
+    "id": "bg-dialog",
+    "sessionId": "sess-dialog-6",
+    "cwd": "__REPO_ROOT__",
+    "kind": "interactive",
+    "state": "blocked",
+    "status": "waiting",
+    "waitingFor": "dialog open",
+    "pid": 41006
+  },
+  {
+    "id": "bg-idle",
+    "sessionId": "sess-idle-7",
+    "cwd": "__REPO_ROOT__",
+    "kind": "interactive",
+    "status": "idle",
+    "pid": 41007
+  }
+]

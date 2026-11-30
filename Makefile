@@ -10,3 +10,7 @@ format:
 .PHONY: validate
 validate:
 	bash ./scripts/validate_agent_skills.sh
+
+.PHONY: test
+test:
+	bash ./tests/agent_status/run_tests.sh

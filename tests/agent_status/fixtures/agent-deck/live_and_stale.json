@@ -1,0 +1,40 @@
+{
+  "sessions": [
+    {
+      "id": "deck-fresh-1",
+      "nativeSessionId": "sess-shared-1",
+      "agent": "claude",
+      "cwd": "__REPO_ROOT__",
+      "status": "running",
+      "statusSource": "hook",
+      "observedAt": "__FRESH_TS__",
+      "paneContent": "SECRET_PANE_LINE",
+      "transcriptPath": "/tmp/secret-transcript.jsonl",
+      "title": "SECRET_DECK_TITLE"
+    },
+    {
+      "id": "deck-stale-2",
+      "agent": "codex",
+      "cwd": "__REPO_ROOT__",
+      "status": "idle",
+      "statusSource": "cached",
+      "observedAt": "2020-01-01T00:00:00Z"
+    },
+    {
+      "id": "deck-wait-3",
+      "agent": "claude",
+      "cwd": "__REPO_ROOT__",
+      "status": "waiting",
+      "substate": "prompt",
+      "observedAt": "__FRESH_TS__"
+    },
+    {
+      "id": "deck-archived-4",
+      "agent": "claude",
+      "cwd": "__REPO_ROOT__",
+      "status": "stopped",
+      "archived": true,
+      "observedAt": "__FRESH_TS__"
+    }
+  ]
+}
