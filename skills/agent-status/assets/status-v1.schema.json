@@ -1,0 +1,455 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/yu-iskw/coding-agent-skills/skills/agent-status/assets/status-v1.schema.json",
+  "title": "AgentStatusEnvelopeV1",
+  "description": "Canonical read-only cross-agent observability envelope (schema version 1.0).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "query",
+    "started_at",
+    "observed_at",
+    "coverage",
+    "providers",
+    "sessions",
+    "diagnostics"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "query": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scope",
+        "include_finished",
+        "needs_attention",
+        "providers",
+        "session"
+      ],
+      "properties": {
+        "scope": {
+          "type": "string",
+          "enum": ["repo", "workspace", "all-local"]
+        },
+        "include_finished": {
+          "type": "boolean"
+        },
+        "needs_attention": {
+          "type": "boolean"
+        },
+        "providers": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "session": {
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "observed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "coverage": {
+      "type": "string",
+      "enum": ["complete", "partial", "unavailable"]
+    },
+    "providers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ProviderReport"
+      }
+    },
+    "sessions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/SessionRecord"
+      }
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Diagnostic"
+      }
+    }
+  },
+  "$defs": {
+    "Diagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "provider"],
+      "properties": {
+        "code": {
+          "type": "string",
+          "enum": [
+            "scope_unresolved",
+            "provider_not_implemented",
+            "unsupported_version",
+            "runtime_unavailable",
+            "unverified_host_scope",
+            "invalid_response",
+            "unknown_native_state",
+            "stale_observation",
+            "conflicting_evidence",
+            "identity_ambiguous",
+            "session_not_observed",
+            "output_limit",
+            "deadline_exceeded",
+            "not_authorized",
+            "execution_error"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provider": {
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "ProviderReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "status",
+        "version",
+        "scope",
+        "exhaustive",
+        "capabilities",
+        "diagnostics"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "ok",
+            "partial",
+            "not_installed",
+            "unsupported",
+            "not_authorized",
+            "unavailable",
+            "timeout",
+            "error",
+            "not_selected"
+          ]
+        },
+        "version": {
+          "type": ["string", "null"]
+        },
+        "scope": {
+          "type": "string",
+          "enum": ["repo", "workspace", "current_config", "all_local", "none"]
+        },
+        "exhaustive": {
+          "type": "boolean"
+        },
+        "capabilities": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "supported_scopes",
+            "supports_retained",
+            "executable_found",
+            "implemented"
+          ],
+          "properties": {
+            "supported_scopes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": ["repo", "workspace", "all-local"]
+              }
+            },
+            "supports_retained": {
+              "type": "boolean"
+            },
+            "executable_found": {
+              "type": "boolean"
+            },
+            "implemented": {
+              "type": "boolean"
+            }
+          }
+        },
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          }
+        }
+      }
+    },
+    "SessionIdentity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["provider", "id", "kind", "namespace"],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "session_id",
+            "short_id",
+            "terminal_id",
+            "thread_id",
+            "unselectable"
+          ]
+        },
+        "namespace": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "Evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider",
+        "dimension",
+        "field",
+        "value",
+        "freshness",
+        "confidence",
+        "observed_at"
+      ],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "minLength": 1
+        },
+        "dimension": {
+          "type": "string",
+          "enum": [
+            "session_status",
+            "process_status",
+            "execution_outcome",
+            "task_status",
+            "deliverable_status"
+          ]
+        },
+        "field": {
+          "type": "string",
+          "minLength": 1
+        },
+        "value": {
+          "type": "string",
+          "minLength": 1
+        },
+        "freshness": {
+          "type": "string",
+          "enum": ["current", "stale", "unknown"]
+        },
+        "confidence": {
+          "type": "string",
+          "enum": ["high", "medium", "low", "unknown"]
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "SessionRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "selectable",
+        "agent",
+        "identities",
+        "execution_host",
+        "workspace",
+        "session_status",
+        "process_status",
+        "execution",
+        "task",
+        "deliverable_status",
+        "waiting_reason",
+        "started_at",
+        "observed_at",
+        "last_activity_at",
+        "evidence",
+        "diagnostics"
+      ],
+      "properties": {
+        "id": {
+          "type": ["string", "null"]
+        },
+        "selectable": {
+          "type": "boolean"
+        },
+        "agent": {
+          "type": "string",
+          "minLength": 1
+        },
+        "identities": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SessionIdentity"
+          }
+        },
+        "execution_host": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "id"],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": ["local", "container", "wsl", "remote", "unknown"]
+            },
+            "id": {
+              "type": ["string", "null"]
+            }
+          }
+        },
+        "workspace": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["relationship", "relative_path", "branch"],
+          "properties": {
+            "relationship": {
+              "type": "string",
+              "enum": [
+                "checkout_root",
+                "linked_worktree",
+                "subdirectory",
+                "workspace_root",
+                "all_local",
+                "unknown"
+              ]
+            },
+            "relative_path": {
+              "type": ["string", "null"]
+            },
+            "branch": {
+              "type": ["string", "null"]
+            }
+          }
+        },
+        "session_status": {
+          "type": "string",
+          "enum": [
+            "running",
+            "idle",
+            "waiting_for_approval",
+            "waiting_for_input",
+            "blocked",
+            "stopped",
+            "error",
+            "unknown"
+          ]
+        },
+        "process_status": {
+          "type": "string",
+          "enum": ["alive", "exited", "unknown"]
+        },
+        "execution": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "outcome"],
+          "properties": {
+            "id": {
+              "type": ["string", "null"]
+            },
+            "outcome": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "in_progress",
+                "succeeded",
+                "failed",
+                "cancelled",
+                "unknown"
+              ]
+            }
+          }
+        },
+        "task": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "status"],
+          "properties": {
+            "id": {
+              "type": ["string", "null"]
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "in_progress",
+                "succeeded",
+                "failed",
+                "cancelled",
+                "unknown"
+              ]
+            }
+          }
+        },
+        "deliverable_status": {
+          "type": "string",
+          "enum": ["verified", "not_verified", "unknown"]
+        },
+        "waiting_reason": {
+          "type": ["null", "string"],
+          "enum": [
+            null,
+            "permission_prompt",
+            "sandbox_request",
+            "input_needed",
+            "worker_request",
+            "dialog_open",
+            "other"
+          ]
+        },
+        "started_at": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "last_activity_at": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        },
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          }
+        }
+      }
+    }
+  }
+}
