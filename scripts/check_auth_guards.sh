@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Enforce the Antigravity account gate in skills/. Exits 1 if the gate is missing or a
-# skill recommends --dangerously-skip-permissions outside a "never"/"do not" sentence.
+# Enforce the Antigravity account and terms gate in skills/. Exits 1 if a required rule is missing,
+# the superseded consumer-login prohibition returns, or a skill recommends --dangerously-skip-permissions
+# outside a "never"/"do not" sentence.
 
 set -Eeuo pipefail
 
@@ -16,12 +17,43 @@ if [[ ! -f ${ANTIGRAVITY_SKILL} ]]; then
 	exit 1
 fi
 
-for required in modelProvider GEMINI_API_KEY; do
-	if ! grep -qF -- "${required}" "${ANTIGRAVITY_SKILL}"; then
-		echo "${ANTIGRAVITY_SKILL} must mention ${required} (Account and terms gate)"
+require_phrase() {
+	if ! grep -qF -- "$1" "${ANTIGRAVITY_SKILL}"; then
+		echo "${ANTIGRAVITY_SKILL} must contain: $1"
 		failed=1
 	fi
-done
+}
+
+forbid_phrase() {
+	if grep -qF -- "$1" "${ANTIGRAVITY_SKILL}"; then
+		echo "${ANTIGRAVITY_SKILL} must not contain: $1"
+		failed=1
+	fi
+}
+
+# Attended runs are allowed on a personal login; unattended or high-volume runs need API key, ADC, or Enterprise.
+require_phrase "### Attended runs"
+require_phrase "### Unattended or high-volume runs"
+require_phrase "modelProvider"
+require_phrase "GEMINI_API_KEY"
+require_phrase "AGY_ADC_AUTH=true"
+require_phrase "Enterprise"
+require_phrase "checked 2026-12-03"
+
+# The three Never rules and the unattended prohibition.
+require_phrase "**Never** reuse, copy, or extract Antigravity OAuth tokens"
+require_phrase "**Never** modify, patch, or wrap \`agy\`"
+require_phrase "**Never** pool, share, or rotate Antigravity accounts"
+require_phrase "**NEVER** run \`agy\` unattended"
+
+# Recommended headless flags.
+require_phrase "--sandbox"
+require_phrase "--print-timeout 15m"
+
+# The superseded consumer-login prohibition must not return.
+forbid_phrase "consumer Google"
+forbid_phrase "consumer login"
+forbid_phrase "prohibited"
 
 unsafe_flag_lines="$(grep -rnF -e '--dangerously-skip-permissions' "${SKILLS_DIR}" | grep -viE 'never|do not' || true)"
 if [[ -n ${unsafe_flag_lines} ]]; then
