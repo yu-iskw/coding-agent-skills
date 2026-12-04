@@ -2,7 +2,7 @@
 
 This reference shows how to apply least privilege when using Google Antigravity CLI (`agy`). The tiers are conventions of this repository; Antigravity itself evaluates fine-grained `allow`, `ask`, and `deny` resource rules.
 
-**Before any example:** pass the [Account and terms gate](../SKILL.md#account-and-terms-gate-required-before-any-delegated-run) in `SKILL.md`. Delegated runs need Gemini API key, Google Cloud ADC, or Gemini Enterprise auth. Do not run these examples on a consumer Google login.
+**Before any example:** pass the [Account and terms gate](../SKILL.md#account-and-terms-gate-required-before-any-delegated-run) in `SKILL.md` and classify the run as attended or unattended. Attended, ordinary-volume runs may use a personal Google login. Unattended or high-volume runs (loops, cron jobs, queues, CI) need Gemini API key, Google Cloud ADC, or Gemini Enterprise auth.
 
 ## Tier 0: Analysis
 
@@ -24,11 +24,13 @@ Keep workspace reads available while denying mutation and command execution for 
 }
 ```
 
-After verifying that the effective rules cover the task (API-key/ADC/Enterprise auth only), run:
+After verifying that the effective rules cover the task, run one attended, headless review. Use `--sandbox` and `--print-timeout 15m`:
 
 ```bash
-agy --prompt "Review the parser and identify untested edge cases." --output-format json
+agy --prompt "Review the parser and identify untested edge cases." --output-format json --sandbox --print-timeout 15m
 ```
+
+For a scheduled or repeated review, use the same command only with API-key, ADC, or Enterprise auth.
 
 Check the result status and stderr for any skipped operations. Use an isolated workspace when the native rules cannot enforce the required file or integration scope.
 
@@ -44,7 +46,7 @@ Prompt example:
 
 ## Tier 2: Controlled Autonomous Execution
 
-**Intent**: Implement a change and autonomously run a bounded validation set. **Auth**: API-key/ADC/Enterprise auth only.
+**Intent**: Implement a change and autonomously run a bounded validation set. **Auth**: an attended run may use a personal Google login. An unattended run needs API-key, ADC, or Enterprise auth.
 
 Prefer explicit command patterns rather than a blanket command wildcard. For a Node.js project, for example:
 

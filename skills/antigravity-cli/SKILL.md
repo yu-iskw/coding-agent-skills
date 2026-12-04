@@ -1,6 +1,6 @@
 ---
 name: antigravity-cli
-description: Executes coding, review, research, and automation tasks using Google Antigravity CLI (`agy`) with Gemini API key, Google Cloud ADC, or Gemini Enterprise auth only; refuses consumer Google-account logins for delegated or headless runs. Uses native fine-grained permission rules.
+description: Executes coding, review, research, and automation tasks using Google Antigravity CLI (`agy`). Attended runs work on a personal Google login; unattended or high-volume runs require Gemini API key, Google Cloud ADC, or Gemini Enterprise auth. Uses native fine-grained permission rules.
 ---
 
 # antigravity-cli
@@ -13,22 +13,47 @@ Antigravity represents sensitive operations as permission resources such as `rea
 
 ## Account and terms gate (required before any delegated run)
 
-When this skill is invoked by another agent, router, loop, queue, or wrapper, Google treats the run as third-party use. On a personal Google account (Google AI Free, Google AI Pro, or Google AI Ultra), that use is prohibited and can get Antigravity access suspended. See the [Antigravity FAQ](https://antigravity.google/docs/faq/) (rule checked 2026-12-01).
+Google's [Antigravity Terms §6](https://antigravity.google/terms) and [Antigravity FAQ](https://antigravity.google/docs/faq/), checked 2026-12-03, permit the unmodified Antigravity harness to be used through ACP, as a tool or subagent called from another harness, in headless `agy -p` runs, and with custom agents, MCP, skills, rules, hooks, and plugins. The same terms forbid:
 
-Delegated or headless runs are allowed only with one of these auth modes ([install guide](https://antigravity.google/docs/install)):
+- using Antigravity OAuth tokens in third-party software;
+- running a modified runtime, or using the harness as a raw model proxy;
+- sharing, pooling, or reselling entitlements.
+
+Enforcement is loss of Antigravity access, not loss of the Google account.
+
+Classify every delegated run before it starts:
+
+- **Attended:** a person starts the run, supervises the session that calls `agy`, and reviews the result. Volume is ordinary: occasional single tasks, not batches or repeated runs.
+- **Unattended or high-volume:** any run without a person supervising it, such as loops, cron jobs, queues, CI, or always-on routing, and any batch or repeated volume.
+
+### Attended runs
+
+Attended, ordinary-volume `agy -p` calls made by an agent (Claude Code, Codex, or Cursor) are allowed on a personal Google login (Google AI Free, Google AI Pro, or Google AI Ultra) when the `agy` binary is unmodified. Run the preflight checks below first.
+
+### Unattended or high-volume runs
+
+These runs require one of these auth modes ([install guide](https://antigravity.google/docs/install)):
 
 - **(a) Gemini API key:** `"modelProvider": "gemini"` in `~/.gemini/antigravity-cli/settings.json` **and** `GEMINI_API_KEY` exported. The key alone does nothing.
 - **(b) Google Cloud ADC:** `AGY_ADC_AUTH=true`.
 - **(c) Gemini Enterprise or pay-as-you-go business sign-in,** confirmed by the user.
 
-Run these preflight checks without printing secrets. Report only yes or no for the key.
+This split is this repository's conservative policy. It is not a rule quoted from Google.
 
-- Pass the gate if `modelProvider` equals `gemini` and `GEMINI_API_KEY` is non-empty; or `AGY_ADC_AUTH=true`; or the user has explicitly confirmed an Enterprise or business account.
-- If none applies, or the account type is unknown, **stop and report the blocker.** Do not run `agy`, and do not fall back to OAuth. Offer the user one of these options: switch to API-key mode, run `agy` interactively themselves, or pick another target.
+### Gate checks
 
-- **Never** run `agy` in loops, cron jobs, or queues on a consumer login.
-- **Never** rotate or switch Antigravity accounts.
-- **Never** read, copy, or reuse Antigravity OAuth tokens or keyring entries.
+Run these checks without printing secrets. Report only yes or no for the key.
+
+- Run the native `status` check listed in `agy --help` before any run.
+- Attended runs: proceed when the status check passes.
+- Unattended or high-volume runs: pass only if `modelProvider` equals `gemini` and `GEMINI_API_KEY` is non-empty; or `AGY_ADC_AUTH=true`; or the user has explicitly confirmed an Enterprise or business account.
+- If an unattended run does not pass, or the account type is unknown, **stop and report the blocker.** Do not run `agy`, and do not fall back to OAuth. Offer the user one of these options: switch to API-key mode, run `agy` interactively themselves, ask for an attended run, or pick another target.
+
+### Never
+
+- **Never** reuse, copy, or extract Antigravity OAuth tokens or keyring entries in other tools.
+- **Never** modify, patch, or wrap `agy`, or use it as a raw model proxy.
+- **Never** pool, share, or rotate Antigravity accounts to dodge quotas.
 - **Never** pass `--dangerously-skip-permissions`.
 
 ## Preflight
@@ -89,10 +114,10 @@ Treat this as an example, not a universal policy. Adapt targets to the repositor
 
 ### 4. Execute
 
-Run the command below only after the Account and terms gate passes. In an authorized workspace with verified policy, run one headless task:
+Run the command below only after the Account and terms gate passes. In an authorized workspace with verified policy, run one headless task. Use `--sandbox` and `--print-timeout 15m` on headless calls:
 
 ```bash
-agy --prompt "Explain how the parser handles invalid input." --output-format json
+agy --prompt "Explain how the parser handles invalid input." --output-format json --sandbox --print-timeout 15m
 ```
 
 Check both the JSON status and stderr. Headless mode can skip an action requiring approval and still exit successfully. Use `agy` and `/permissions` to inspect rules and handle approvals interactively when needed.
@@ -115,8 +140,8 @@ After execution:
 - **ALWAYS** remember permission precedence: `deny > ask > allow`.
 - **DO NOT** reproduce Gemini CLI's `--yolo` mental model as a blanket Antigravity policy.
 - **DO NOT** broadly allow `command(*)`, `write_file(*)`, `mcp(*)`, `execute_url(*)`, or `unsandboxed(*)` merely for convenience.
-- **NEVER** run `agy` in loops, cron jobs, or queues on a consumer Google login.
-- **NEVER** rotate or switch Antigravity accounts.
+- **NEVER** run `agy` unattended (loops, cron jobs, queues, or CI) on a personal Google login.
+- **NEVER** pool, share, or rotate Antigravity accounts to dodge quotas.
 - **NEVER** read, copy, or reuse Antigravity OAuth tokens or keyring entries.
 - **NEVER** pass `--dangerously-skip-permissions`.
 - **KEEP** destructive commands, sensitive credential paths, and privileged operations denied unless the task explicitly and legitimately requires them.
