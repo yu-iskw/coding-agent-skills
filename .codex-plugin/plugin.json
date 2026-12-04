@@ -1,6 +1,6 @@
 {
   "name": "coding-agent-skills",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Reusable skills for choosing a coding agent and model with project-specific routing rules and delegating through native CLI adapters.",
   "author": {
     "name": "yu-iskw",
