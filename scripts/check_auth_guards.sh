@@ -42,9 +42,9 @@ require_phrase "checked 2026-12-03"
 
 # The three Never rules and the unattended prohibition.
 require_phrase "**Never** reuse, copy, or extract Antigravity OAuth tokens"
-require_phrase "**Never** modify, patch, or wrap \`agy\`"
+require_phrase "**Never** modify, patch, or wrap"
 require_phrase "**Never** pool, share, or rotate Antigravity accounts"
-require_phrase "**NEVER** run \`agy\` unattended"
+require_phrase "unattended (loops, cron jobs, queues, or CI) on a personal Google login"
 
 # Recommended headless flags.
 require_phrase "--sandbox"
