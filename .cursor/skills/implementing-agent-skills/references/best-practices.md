@@ -44,6 +44,8 @@ allowed-tools: Bash(git:*) Read (Optional, space-delimited list)
 - **metadata**: Arbitrary key-value mapping for custom properties.
 - **allowed-tools**: Space-delimited list of pre-approved tools.
 
+Do not put Claude Code-only keys such as `background` or `context` in portable `SKILL.md` frontmatter in this repo.
+
 ## Standard Directory Structure
 
 Organize additional resources into these optional subdirectories:
