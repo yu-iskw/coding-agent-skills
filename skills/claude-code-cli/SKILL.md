@@ -29,4 +29,6 @@ For authorized validation commands, prefer running them in the calling environme
 
 Use `--output-format json` when structured results are useful. Check the exit status, output and any permission denials, then inspect changes and verify the result. See [usage examples](references/usage-examples.md).
 
+From Claude Code 2.1.337, `claude --print` / `claude -p` and SDK runs exit 1 with `is_error: true` when auto mode could not check an action. Treat that as a failed run. Report the error and any partial changes, then stop. Do not retry with broader `--permission-mode`, a wider `--tools` list, or by dropping `--disallowedTools`. Do not set `CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR=1` in examples or as a default workaround.
+
 For an explicitly requested hosted run or control of an existing session, use the native [Claude Code on the web](https://code.claude.com/docs/en/claude-code-on-the-web) or [Remote Control](https://code.claude.com/docs/en/remote-control) workflow.
