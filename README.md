@@ -94,6 +94,12 @@ For unattended or high-volume use, set the Gemini API key in `~/.gemini/antigrav
 export GEMINI_API_KEY="<your-gemini-api-key>"
 ```
 
+### Skill discovery
+
+- Antigravity App 2.36.0 (2026-11-27) and Antigravity CLI 1.5.16 (2026-11-24) discover user-global skills in `~/.agents/skills`.
+- When two skills share a name, skills under `~/.gemini` win, including `~/.gemini/skills/` and `~/.gemini/antigravity-cli/skills/` for the CLI. Workspace skills live in `.agents/skills/`. Official references: [changelog](https://antigravity.google/docs/changelog/), [customization discovery](https://antigravity.google/docs/customization-discovery/), [agent skills](https://antigravity.google/docs/skills/).
+- This repository does not install into or edit `~/.agents` or `~/.gemini`. To use this collection with Antigravity in a project, copy or symlink the needed packages into the project's `.agents/skills/` (user-level install remains the user's choice).
+
 ## Codex Plugin
 
 This repository is published as a Codex plugin. Install it to use the skills
