@@ -29,4 +29,4 @@ codex --ask-for-approval never exec --sandbox read-only --ephemeral --json \
   "Summarize the project layout from the README and top-level directory."
 ```
 
-Check the exit status and terminal event before using the result. JSONL can contain sensitive task or tool data, so handle it under the same policy as the task.
+Check the exit status and terminal event before using the result. A declined interactive approval or a "human reviewer required" warning is a failed or incomplete run; report it and stop. JSONL can contain sensitive task or tool data, so handle it under the same policy as the task.

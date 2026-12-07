@@ -27,6 +27,10 @@ codex --ask-for-approval never exec --sandbox workspace-write "Update docs/usage
 - `workspace-write` can run commands and write to the workspace, temporary directories, and other configured writable roots. If the task authorizes only editing and the effective boundary cannot prevent command execution, use a more restrictive adapter or add containment.
 - `never` disables requests to run a command outside the sandbox. Keep required network controls and external tool restrictions in place and stop if the requested capability is unavailable.
 - Use `--ephemeral` when supported to omit persisted session files, or `--json` for JSONL events. Cloud execution changes the execution environment and requires its own authorization.
+- From Codex CLI 0.174.0, `codex exec` honors configured approvals on new chats and inherits the saved approval policy and reviewer on resume or fork. It warns when a human reviewer is required and declines requests that need interactive approval.
+- Keep `--ask-for-approval never` on delegated headless invocations so the run does not wait for a prompt. This remains the skill's default posture.
+- If exec warns that a reviewer is required, or declines an approval, report that and stop. Do not retry with a looser `--ask-for-approval`, a weaker `--sandbox`, or by turning off a configured reviewer.
+- This skill's examples do not use `resume` or fork. If a later request uses them, assume the saved policy and reviewer still apply.
 
 Check the exit status and final result, inspect the actual changes, and verify the requested acceptance checks. See [usage examples](references/usage-examples.md).
 
