@@ -38,7 +38,11 @@ require_phrase "modelProvider"
 require_phrase "GEMINI_API_KEY"
 require_phrase "AGY_ADC_AUTH=true"
 require_phrase "Enterprise"
-require_phrase "checked 2026-12-03"
+# A dated Terms check must be present; the exact date moves on each re-verification.
+grep -qE 'checked [0-9]{4}-[0-9]{2}-[0-9]{2}' "${ANTIGRAVITY_SKILL}" || {
+	echo "${ANTIGRAVITY_SKILL} must contain a dated Terms check (checked YYYY-MM-DD)"
+	failed=1
+}
 
 # The three Never rules and the unattended prohibition.
 require_phrase "**Never** reuse, copy, or extract Antigravity OAuth tokens"
