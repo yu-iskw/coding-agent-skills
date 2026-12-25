@@ -20,4 +20,4 @@ claude --print --permission-mode acceptEdits --tools "Read,Glob,Grep,Edit,Write"
   "Update the parser usage examples in README.md only."
 ```
 
-Verify the diff independently and report any tool denial or incomplete work.
+Verify the diff independently and report any tool denial or incomplete work. Also treat an exit status of 1 with `is_error: true` (auto mode could not check an action, Claude Code 2.1.337+) as incomplete work, and do not opt out of that error with the environment variable unless the user explicitly asks.

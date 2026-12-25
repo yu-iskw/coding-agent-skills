@@ -81,6 +81,8 @@ Once the tool is identified, tailor the Agent Skill implementation accordingly:
 - **Antigravity**:
   - Keep skill content portable when possible.
   - For execution-oriented skills, model safety using Antigravity's current permission resources. Gemini CLI has a separate permission model.
+  - Antigravity App 2.36.0 and CLI 1.5.16 discover user-global skills in `~/.agents/skills`. When two skills share a name, `~/.gemini` skills win (`~/.gemini/skills/` and `~/.gemini/antigravity-cli/skills/` for the CLI). Workspace skills live in `.agents/skills/`.
+  - Authoring or installing skills must not modify `~/.agents` or `~/.gemini` unless the user explicitly asks to change their own global config.
 
 ## 4. Standards & Templates
 
@@ -93,6 +95,7 @@ Ensure the skill follows the [official Agent Skills specification](https://agent
 - **Naming**: Directory and `name` in frontmatter must match; use **gerund form** (e.g. `processing-pdfs`, `implementing-agent-skills`). Lowercase letters, numbers, and hyphens only; no leading/trailing hyphens or consecutive hyphens.
 - **Description**: Write in **third person**; describe what the skill does and when to use it; include keywords for discovery (max 1024 characters).
 - **Frontmatter**: Include required `name` and `description`. Add optional `license`, `compatibility`, `metadata`, `allowed-tools` if applicable.
+- **Claude Code-only fields**: Claude Code defines extra fields (`background`, `context`, `agent`, `hooks`, `shell`, and others). Those are not in the [Agent Skills specification](https://agentskills.io/specification). Do not add them to skills in this repository; `skills-ref validate` and claude.ai / Skills API packaging reject unknown keys. `background` only applies with `context: fork` and defaults to `true`; this collection does not use forked skills.
 - **Structure**: Keep SKILL.md under 500 lines. Use `scripts/`, `references/`, and `assets/` for progressive disclosure; keep file references **one level deep** from SKILL.md.
 
 ### Validation
