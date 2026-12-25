@@ -101,7 +101,7 @@ Before relying on fx in automation:
 
 - Check `fx --version` and `fx ask --help` against the [CLI reference](https://fx.sh/docs/using-fx/cli). Verify the user's authentication and native connection.
 - Use `fx models` to discover model IDs. Preserve the user's native selection or pass verified values with `fx ask --model "<model-id>" --provider "<connection>"`. If routing through AI Gateway, confirm its allowed inference providers. Use a verified `--provider-order` with `--provider-strict` when fallback outside that route is prohibited.
-- Use `fx status` and `fx doctor` when validating local configuration or integrations.
+- Use `fx status` and `fx doctor <area>` (for example `fx doctor auth`; bare `fx doctor` only lists areas) when validating local configuration or integrations.
 - Review persistent permission rules before unattended runs.
 - Treat fx as experimental software and pin/verify the version used in production-like automation.
 

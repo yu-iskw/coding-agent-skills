@@ -10,3 +10,9 @@ format:
 .PHONY: validate
 validate:
 	bash ./scripts/validate_agent_skills.sh
+	python3 ./scripts/check_skills.py
+
+# Offline drift check: verification ledger freshness, links, cited flags vs help snapshots.
+.PHONY: check-skills
+check-skills:
+	python3 ./scripts/check_skills.py

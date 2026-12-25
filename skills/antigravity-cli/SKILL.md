@@ -13,7 +13,7 @@ Antigravity represents sensitive operations as permission resources such as `rea
 
 ## Account and terms gate (required before any delegated run)
 
-Google's [Antigravity Terms §6](https://antigravity.google/terms) and [Antigravity FAQ](https://antigravity.google/docs/faq/), checked 2026-12-03, permit the unmodified Antigravity harness to be used through ACP, as a tool or subagent called from another harness, in headless `agy -p` runs, and with custom agents, MCP, skills, rules, hooks, and plugins. The same terms forbid:
+Google's [Antigravity Terms §6](https://antigravity.google/terms) and [Antigravity FAQ](https://antigravity.google/docs/faq/), checked 2026-12-25, permit the unmodified Antigravity harness to be used through ACP, as a tool or subagent called from another harness, in headless `agy -p` runs, and with custom agents, MCP, skills, rules, hooks, and plugins. The same terms forbid:
 
 - using Antigravity OAuth tokens in third-party software;
 - running a modified runtime, or using the harness as a raw model proxy;
@@ -44,8 +44,8 @@ This split is this repository's conservative policy. It is not a rule quoted fro
 
 Run these checks without printing secrets. Report only yes or no for the key.
 
-- Run the native `status` check listed in `agy --help` before any run.
-- Attended runs: proceed when the status check passes.
+- Confirm the installed binary is sane (`agy --version`, `agy --help`) and read the effective settings. `agy --help` has no `status` subcommand (verified against 1.5.17); headless runs use credentials cached from an interactive `agy` session, and an unauthenticated non-interactive run exits with an authentication error.
+- Attended runs: proceed when the binary checks pass and the effective settings match the authorized scope.
 - Unattended or high-volume runs: pass only if `modelProvider` equals `gemini` and `GEMINI_API_KEY` is non-empty; or `AGY_ADC_AUTH=true`; or the user has explicitly confirmed an Enterprise or business account.
 - If an unattended run does not pass, or the account type is unknown, **stop and report the blocker.** Do not run `agy`, and do not fall back to OAuth. Offer the user one of these options: switch to API-key mode, run `agy` interactively themselves, ask for an attended run, or pick another target.
 
@@ -58,7 +58,7 @@ Run these checks without printing secrets. Report only yes or no for the key.
 
 ## Preflight
 
-Check the installed `agy` version and `agy --help` against the [headless reference](https://antigravity.google/docs/cli/headless/) and [permission rules](https://antigravity.google/docs/cli-permissions). Pass the Account and terms gate, then confirm the effective settings. Preserve native model selection unless the user requests an eligible model. Use `--model "<model>"` only with a verified headless model ID.
+Check the installed `agy` version and `agy --help` against the [headless reference](https://antigravity.google/docs/cli/headless/) and [permission rules](https://antigravity.google/docs/cli-permissions). Pass the Account and terms gate, then confirm the effective settings. Preserve native model selection unless the user requests an eligible model. Use `--model "<model>"` only with a verified headless model ID. `agy --help` exposes native `--mode accept-edits|auto|plan` and a `models` subcommand; native modes do not replace the permission-resource tiers below.
 
 ## Capability Profiles
 

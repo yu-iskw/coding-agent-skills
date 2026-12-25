@@ -43,6 +43,7 @@ Shorthand: `dsh web` boots the Web profile; `dsh --profile headless "job"` runs 
 - **Exit codes**: `0` on completed turn; `1` otherwise.
 - **`--json`**: NDJSON event stream on stdout; diagnostics remain on stderr.
 - **`--session-id`**: adopt persisted session; strict cwd, preset, and ownership checks.
+- **`--add-dir`**: allow an additional absolute directory under `workspace-write` (repeatable).
 - **`--permission-mode <preset>`** and **`--approval-policy <policy>`**: select a configured preset and approval behavior on versions that expose these options.
 - **`--help`**: profile app help and installed option list.
 
