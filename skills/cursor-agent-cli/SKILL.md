@@ -20,7 +20,7 @@ agent --print --mode plan --sandbox enabled "Propose a migration plan for src/pa
 
 Use Ask for read-only exploration and Plan for analysis and planning. Confirm effective tool and integration restrictions where shell, network access, or reads outside scope must be blocked.
 
-For changes, use default agent mode only with the user's authorization and effective write and command rules that fit the task. Print mode cannot pause for approvals. When an operation requires one, report it and continue only through the native approval workflow. Keep `--force`, `--yolo`, trust bypasses, and blanket MCP approval out of routine delegation.
+For changes, use default agent mode only with the user's authorization and effective write and command rules that fit the task. Print mode cannot pause for approvals. When an operation requires one, report it and continue only through the native approval workflow. Keep `--force`, `--yolo`, `--auto-review`, trust bypasses, and blanket MCP approval out of routine delegation.
 
 Capture output with `--output-format` if needed. Check the exit status and result, then inspect the diff and validation independently. See [usage examples](references/usage-examples.md).
 

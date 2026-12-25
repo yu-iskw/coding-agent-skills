@@ -25,7 +25,7 @@ claude --print --permission-mode acceptEdits --tools "Read,Glob,Grep,Edit,Write"
 
 Plan and tool controls apply to agent tools. Use a sandbox or isolated workspace when the task requires an enforceable boundary around the whole process, including hooks or other loaded code. Where supported, `--safe-mode` can disable customizations when they are outside task scope.
 
-For authorized validation commands, prefer running them in the calling environment. If Claude must run them, confirm that its Bash sandbox and permission rules enforce the command scope, or use an authorized interactive session for approvals. If a print-mode run cannot obtain a required approval, report it and stop. Preserve native safeguards.
+For authorized validation commands, prefer running them in the calling environment. If Claude must run them, confirm that its Bash sandbox and permission rules enforce the command scope, or use an authorized interactive session for approvals. If a print-mode run cannot obtain a required approval, report it and stop. Preserve native safeguards. `--permission-prompts none` makes print mode fail closed instead: anything that would prompt is denied automatically.
 
 Use `--output-format json` when structured results are useful. Check the exit status, output and any permission denials, then inspect changes and verify the result. See [usage examples](references/usage-examples.md).
 

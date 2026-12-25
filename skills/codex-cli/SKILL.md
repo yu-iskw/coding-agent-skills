@@ -25,7 +25,7 @@ codex --ask-for-approval never exec --sandbox workspace-write "Update docs/usage
 
 - `read-only` limits filesystem writes by sandboxed commands. For a task requiring no command execution or narrower file visibility, use a verified tool or process boundary that enforces it.
 - `workspace-write` can run commands and write to the workspace, temporary directories, and other configured writable roots. If the task authorizes only editing and the effective boundary cannot prevent command execution, use a more restrictive adapter or add containment.
-- `never` disables requests to run a command outside the sandbox. Keep required network controls and external tool restrictions in place and stop if the requested capability is unavailable.
+- `never` disables requests to run a command outside the sandbox. Keep required network controls and external tool restrictions in place and stop if the requested capability is unavailable. Do not substitute automatic approval (`--approve-for-me`) for an absent approval path in routine delegation.
 - Use `--ephemeral` when supported to omit persisted session files, or `--json` for JSONL events. Cloud execution changes the execution environment and requires its own authorization.
 
 Check the exit status and final result, inspect the actual changes, and verify the requested acceptance checks. See [usage examples](references/usage-examples.md).

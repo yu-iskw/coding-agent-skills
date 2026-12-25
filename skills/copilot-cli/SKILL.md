@@ -24,6 +24,6 @@ copilot --available-tools=view,edit,create,apply_patch --allow-tool='write(READM
   --prompt "Correct the setup example in README.md."
 ```
 
-Restrict workspace visibility or writable paths with an enforceable process boundary when required. For validation, prefer running approved commands in the calling environment or use a narrowly scoped command rule from [Allowing and denying tool use](https://docs.github.com/en/copilot/how-tos/copilot-cli/use-copilot-cli/allowing-tools). Avoid blanket approvals or automatic escalation when prompt mode cannot obtain permission.
+Restrict workspace visibility or writable paths with an enforceable process boundary when required. For validation, prefer running approved commands in the calling environment or use a narrowly scoped command rule from [Allowing and denying tool use](https://docs.github.com/en/copilot/how-tos/copilot-cli/use-copilot-cli/allowing-tools). Avoid blanket approvals or automatic escalation (including assisted approval) when prompt mode cannot obtain permission; report the block instead.
 
 Verify tool denials, exit status, and actual changes. See [usage examples](references/usage-examples.md).
