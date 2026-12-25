@@ -1,0 +1,19 @@
+# Maintainer-only CLI versions for the help-snapshot image (see Dockerfile).
+# Stable tools track "latest" but skip releases younger than 7 days
+# (minimum_release_age below). The exact resolution lives in mise.lock;
+# bump deliberately with: mise lock --bump --minimum-release-age 7d
+# dsh has no stable release, so it stays pinned to the newest pre-release
+# that was at least 7 days old when pinned (0.3.0-rc.4, 2026-12-17).
+# fx, cursor-agent, and the mise binary itself are pinned in the Dockerfile.
+
+[settings]
+minimum_release_age = "7d"
+
+[tools]
+node = "latest"
+"aqua:anthropics/claude-code" = "latest"
+"aqua:openai/codex" = "latest"
+"aqua:github/copilot-cli" = "latest"
+"aqua:google-antigravity/antigravity-cli" = "latest" # provides agy
+"aqua:earendil-works/pi" = "latest"
+"npm:@deepseek-ai/dsh" = "0.3.0-rc.4"

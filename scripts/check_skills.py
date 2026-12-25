@@ -11,8 +11,9 @@ Verifies, without network access or installed agent binaries:
 - every --flag cited in a skill with a captured help snapshot still appears
   in that snapshot (docs/research/help/<tool>.txt).
 
-Run --update-help on a machine with the agent binaries installed to refresh
-snapshots. Exit code 1 on any failure.
+Run via `make agent-tools-help` (pinned container), or --update-help on a machine
+with the agent binaries installed, to refresh snapshots.
+Exit code 1 on any failure.
 """
 
 import argparse
@@ -96,6 +97,7 @@ def frontmatter_name(path):
 
 def update_help(today):
     HELP_DIR.mkdir(parents=True, exist_ok=True)
+    failures = []
     for skill, (fname, commands, _allow) in SNAPSHOTS.items():
         parts = [f"# Captured: {today.isoformat()}", f"# Skill: {skill}", ""]
         for argv in commands:
@@ -106,7 +108,15 @@ def update_help(today):
                     argv, capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL
                 )
             except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
-                print(f"warning: cannot run {' '.join(argv)}: {exc}; keeping old snapshot", file=sys.stderr)
+                failures.append(f"{skill}: cannot run {' '.join(argv)}: {exc}")
+                parts = None
+                break
+            if proc.returncode != 0:
+                detail = (proc.stderr or proc.stdout).strip().splitlines()
+                failures.append(
+                    f"{skill}: {' '.join(argv)} exited {proc.returncode}"
+                    + (f": {detail[0]}" if detail else "")
+                )
                 parts = None
                 break
             parts.append(proc.stdout + proc.stderr)
@@ -114,6 +124,10 @@ def update_help(today):
         if parts is not None:
             (HELP_DIR / fname).write_text("\n".join(parts), encoding="utf-8")
             print(f"updated {HELP_DIR / fname}")
+    if failures:
+        for failure in failures:
+            print(f"error: {failure}; keeping old snapshot", file=sys.stderr)
+        raise SystemExit(1)
 
 
 def main():
